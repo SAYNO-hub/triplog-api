@@ -1,26 +1,88 @@
 package com.triplog.config;
 
+import com.triplog.common.JweProvider;
+import com.triplog.security.JwtAuthenticationFilter;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
 
-/**
- * Spring Security 설정 (개발 환경용)
- * 모든 API 요청을 인증 없이 허용
- */
+import java.util.List;
+
 @Configuration
 @EnableWebSecurity
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+    private final JweProvider jweProvider;
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public JwtAuthenticationFilter jwtAuthenticationFilter() {
+        return new JwtAuthenticationFilter(jweProvider);
+    }
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            .csrf(csrf -> csrf.disable())  // CSRF 보호 비활성화 (개발용)
-            .authorizeHttpRequests(auth -> auth
-                .anyRequest().permitAll()  // 모든 요청 허용
-            );
+                // CORS (프론트 포트 맞춰서 추가 가능, 기본 3000 으로 설정)
+                .cors(cors -> cors.configurationSource(req -> {
+                    CorsConfiguration c = new CorsConfiguration();
+                    c.setAllowedOrigins(List.of("http://localhost:3000"));
+                    c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+                    c.setAllowedHeaders(List.of("*"));
+                    c.setExposedHeaders(List.of("Authorization", "Content-Disposition")); // 프론트에서 토큰/파일명 헤더 읽기 허용
+                    c.setAllowCredentials(true);
+                    return c;
+                }))
+
+                // CSRF/세션/기본 로그인 비활성화 - JWT 기반 인증만 사용
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .httpBasic(b -> b.disable())
+                .formLogin(f -> f.disable())
+
+                .authorizeHttpRequests(auth -> auth
+                        // CORS preflight (OPTIONS 요청 전부 허용)
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/health").permitAll()
+                        .requestMatchers("/api/**").authenticated()
+
+                        // 나머지는 일단 막기 (필요 시 permitAll로 변경)
+                        .anyRequest().denyAll()
+                )
+
+                // 에러 응답(JSON) - 프론트 디버깅 편의
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((req, res, e) -> {
+                            res.setStatus(401);
+                            res.setContentType("application/json;charset=UTF-8");
+                            res.getWriter().write("{\"error\":\"Unauthorized\"}");
+                        })
+                        .accessDeniedHandler((req, res, e) -> {
+                            res.setStatus(403);
+                            res.setContentType("application/json;charset=UTF-8");
+                            res.getWriter().write("{\"error\":\"Forbidden\"}");
+                        })
+                )
+
+                // 우리 JWE 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
+                .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
