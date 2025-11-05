@@ -25,19 +25,19 @@ public class AuthController {
     // 회원가입: 201 Created + 바디
     @PostMapping("/signup")
     public ResponseEntity<SignupResponseDto> signup(@Valid @RequestBody SignupRequestDto request) {
-        var resp = authService.signup(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(resp);
+        SignupResponseDto body = authService.signup(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
-    // 로그인 (브라우저용: 쿠키 발급)
+    // 로그인(쿠키 발급 + 바디도 반환)
     @PostMapping("/login")
-    public ResponseEntity<Void> login(@Valid @RequestBody LoginRequestDto request,
+    public ResponseEntity<LoginResponseDto> login(@Valid @RequestBody LoginRequestDto request,
                                       HttpServletResponse response) {
-        authService.login(request, response);
-        return ResponseEntity.ok().build();
+        LoginResponseDto body = authService.login(request, response);
+        return ResponseEntity.ok(body);
     }
 
-    // 로그아웃 (쿠키 제거)
+    // 로그아웃: 204 (쿠키 제거)
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletResponse response) {
         authService.logout(response);
