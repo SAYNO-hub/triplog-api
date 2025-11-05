@@ -62,8 +62,14 @@ public class AuthService {
             cookie.setAttribute("SameSite", "None");
             response.addCookie(cookie);
 
-            // JSON 응답용 객체도 함께 반환 (Postman 테스트용)
-            return new LoginResponseDto(token, "Bearer");
+            return new LoginResponseDto(
+                    token,
+                    "Bearer",
+                    user.getId(),
+                    user.getEmail(),
+                    user.getNickname(),
+                    user.getProvider()
+            );
         } catch (Exception e) {
             throw new RuntimeException("토큰 생성 실패: " + e.getMessage(), e);
         }
