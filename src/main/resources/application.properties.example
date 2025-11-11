@@ -1,0 +1,38 @@
+spring.application.name=TripLog
+
+# Database Configuration (MySQL)
+spring.datasource.url=jdbc:mysql://localhost:3306/triplog?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8
+spring.datasource.username=root
+spring.datasource.password=YOUR_DB_PASSWORD
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+# JPA/Hibernate
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.format_sql=true
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
+spring.jpa.properties.hibernate.default_batch_fetch_size=100
+
+# JPA Auditing
+spring.jpa.properties.hibernate.enable_lazy_load_no_trans=false
+
+# Logging
+logging.level.org.hibernate.SQL=DEBUG
+logging.level.org.hibernate.type.descriptor.sql.BasicBinder=TRACE
+logging.level.com.triplog=DEBUG
+
+# Google Places API
+google.places.api.key=YOUR_GOOGLE_PLACES_API_KEY
+
+# Kakao API
+kakao.rest.api.key=YOUR_KAKAO_REST_API_KEY
+
+# OpenAI API
+openai.api.key=YOUR_OPENAI_API_KEY
+
+# File Upload (for photos)
+spring.servlet.multipart.max-file-size=10MB
+spring.servlet.multipart.max-request-size=10MB
+
+# Server Port
+server.port=8080

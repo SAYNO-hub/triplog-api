@@ -3,13 +3,18 @@ package com.triplog.domain.place;
 import com.triplog.dto.PlaceSearchRequest;
 import com.triplog.dto.PlaceSearchResponse;
 import com.triplog.external.GooglePlacesClient;
+import com.triplog.external.KakaoLocalClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -19,6 +24,7 @@ public class PlaceService {
 
     private final PlaceRepository placeRepository;
     private final GooglePlacesClient googlePlacesClient;
+    private final KakaoLocalClient kakaoLocalClient;
 
     /**
      * 장소 검색
@@ -107,5 +113,116 @@ public class PlaceService {
     public Place getPlaceById(Long placeId) {
         return placeRepository.findById(placeId)
             .orElseThrow(() -> new IllegalArgumentException("장소를 찾을 수 없습니다: " + placeId));
+    }
+
+    /**
+     * Kakao Local API로 키워드 검색
+     */
+    public List<Map<String, Object>> searchPlacesByKakao(String keyword, Double longitude,
+                                                         Double latitude, Integer radius,
+                                                         Integer page, Integer size) {
+        log.info("Kakao 장소 검색: keyword={}, x={}, y={}", keyword, longitude, latitude);
+
+        KakaoLocalClient.SearchResponse response = kakaoLocalClient.searchByKeyword(
+            keyword, longitude, latitude, radius, page, size
+        );
+
+        return response.getDocuments().stream()
+            .map(this::convertKakaoDocumentToDto)
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Kakao Local API로 카테고리 검색
+     */
+    public List<Map<String, Object>> searchPlacesByCategory(String category, Double longitude,
+                                                            Double latitude, Integer radius,
+                                                            Integer page, Integer size) {
+        log.info("Kakao 카테고리 검색: category={}, x={}, y={}", category, longitude, latitude);
+
+        KakaoLocalClient.SearchResponse response = kakaoLocalClient.searchByCategory(
+            category, longitude, latitude, radius, page, size
+        );
+
+        return response.getDocuments().stream()
+            .map(this::convertKakaoDocumentToDto)
+            .collect(Collectors.toList());
+    }
+
+    /**
+     * Kakao API에서 장소 정보 가져와서 저장
+     */
+    @Transactional
+    public Place fetchAndSavePlaceFromKakao(String kakaoPlaceId, KakaoLocalClient.PlaceDocument document) {
+        // 이미 DB에 있는지 확인 (Kakao ID로)
+        return placeRepository.findByExternalPlaceId(kakaoPlaceId)
+            .orElseGet(() -> {
+                // 카테고리 간략화
+                String category = parseKakaoCategory(document.getCategoryName());
+
+                Place place = Place.builder()
+                    .externalPlaceId(kakaoPlaceId)
+                    .placeName(document.getPlaceName())
+                    .address(document.getAddressName())
+                    .latitude(new BigDecimal(document.getY()))
+                    .longitude(new BigDecimal(document.getX()))
+                    .category(category)
+                    .phone(document.getPhone())
+                    .build();
+
+                Place saved = placeRepository.save(place);
+                log.info("Kakao 장소 저장: id={}, name={}", saved.getId(), saved.getPlaceName());
+                return saved;
+            });
+    }
+
+    // ========== Helper Methods ==========
+
+    /**
+     * Kakao Document → DTO 변환
+     */
+    private Map<String, Object> convertKakaoDocumentToDto(KakaoLocalClient.PlaceDocument doc) {
+        // DB에 해당 장소가 있는지 확인
+        Long placeId = placeRepository.findByExternalPlaceId(doc.getId())
+            .map(Place::getId)
+            .orElse(null);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("externalPlaceId", doc.getId());
+        result.put("placeId", placeId != null ? placeId : "");
+        result.put("placeName", doc.getPlaceName());
+        result.put("category", parseKakaoCategory(doc.getCategoryName()));
+        result.put("categoryFull", doc.getCategoryName() != null ? doc.getCategoryName() : "");
+        result.put("address", doc.getAddressName() != null ? doc.getAddressName() : "");
+        result.put("roadAddress", doc.getRoadAddressName() != null ? doc.getRoadAddressName() : "");
+        result.put("latitude", doc.getY());
+        result.put("longitude", doc.getX());
+        result.put("phone", doc.getPhone() != null ? doc.getPhone() : "");
+        result.put("placeUrl", doc.getPlaceUrl() != null ? doc.getPlaceUrl() : "");
+        result.put("distance", doc.getDistance() != null ? doc.getDistance() + "m" : "");
+
+        return result;
+    }
+
+    /**
+     * Kakao 카테고리명 파싱 (대>중>소 → 소분류만 추출)
+     */
+    private String parseKakaoCategory(String categoryName) {
+        if (categoryName == null || categoryName.isEmpty()) {
+            return "기타";
+        }
+
+        // "음식점 > 한식 > 백반, 가정식" → "백반, 가정식"
+        String[] parts = categoryName.split(" > ");
+        String lastCategory = parts[parts.length - 1];
+
+        // 대분류 한글 변환
+        if (categoryName.contains("음식점")) return "맛집";
+        if (categoryName.contains("카페")) return "카페";
+        if (categoryName.contains("관광명소")) return "관광지";
+        if (categoryName.contains("문화시설")) return "문화시설";
+        if (categoryName.contains("숙박")) return "숙박";
+
+        return lastCategory;
     }
 }

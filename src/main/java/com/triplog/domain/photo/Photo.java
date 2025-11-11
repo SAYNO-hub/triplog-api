@@ -2,7 +2,7 @@ package com.triplog.domain.photo;
 
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.user.User;
-import com.triplog.domain.wishlist.Wishlist;
+import com.triplog.domain.placeitem.PlaceItem;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
@@ -33,8 +33,8 @@ public class Photo {
     private Trip trip;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "wishlist_id")
-    private Wishlist wishlist;
+    @JoinColumn(name = "place_item_id")
+    private PlaceItem placeItem;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String fileUrl;

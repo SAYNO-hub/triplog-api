@@ -7,41 +7,59 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
 
+/**
+ * 일정 조회 API (당일치기 여행용)
+ */
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/trips/{tripId}/schedules")
+@RequestMapping("/api/v1/trips/{tripId}/schedule")
 @RequiredArgsConstructor
 public class ScheduleController {
 
     private final ScheduleService scheduleService;
 
     /**
-     * 일정 타임라인 조회
-     * GET /api/v1/trips/{tripId}/schedules
+     * 일정 전체 조회
+     * GET /api/v1/trips/{tripId}/schedule
      */
     @GetMapping
-    public ResponseEntity<Map<String, Object>> getScheduleTimeline(
-        @PathVariable Long tripId,
-        @RequestParam(required = false) Integer dayNumber
+    public ResponseEntity<Map<String, Object>> getSchedule(
+        @PathVariable Long tripId
     ) {
-        log.info("일정 타임라인 조회: tripId={}, dayNumber={}", tripId, dayNumber);
+        log.info("일정 조회: tripId={}", tripId);
 
-        Map<String, Object> timeline = scheduleService.getScheduleTimeline(tripId, dayNumber);
+        Map<String, Object> schedule = scheduleService.getSchedule(tripId);
 
-        return ResponseEntity.ok(timeline);
+        return ResponseEntity.ok(schedule);
+    }
+
+    /**
+     * 경로 정보 조회 (지도 표시용)
+     * GET /api/v1/trips/{tripId}/schedule/routes?priority=RECOMMEND
+     */
+    @GetMapping("/routes")
+    public ResponseEntity<Map<String, Object>> getRoutes(
+        @PathVariable Long tripId,
+        @RequestParam(required = false, defaultValue = "RECOMMEND") String priority
+    ) {
+        log.info("경로 정보 조회: tripId={}, priority={}", tripId, priority);
+
+        Map<String, Object> routes = scheduleService.getRoutes(tripId, priority);
+
+        return ResponseEntity.ok(routes);
     }
 
     /**
      * 일정 통계
-     * GET /api/v1/trips/{tripId}/schedules/stats
+     * GET /api/v1/trips/{tripId}/schedule/stats
      */
     @GetMapping("/stats")
-    public ResponseEntity<Map<String, Object>> getScheduleStats(
+    public ResponseEntity<Map<String, Object>> getStats(
         @PathVariable Long tripId
     ) {
         log.info("일정 통계 조회: tripId={}", tripId);
 
-        Map<String, Object> stats = scheduleService.getScheduleStats(tripId);
+        Map<String, Object> stats = scheduleService.getStats(tripId);
 
         return ResponseEntity.ok(stats);
     }

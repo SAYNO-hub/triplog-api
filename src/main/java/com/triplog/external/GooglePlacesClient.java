@@ -163,7 +163,7 @@ public class GooglePlacesClient {
                         ((Number) place.get("rating")).floatValue() : null)
                     .photoUrl(photoUrl)
                     .distance(distance)
-                    .isInWishlist(false)  // Service에서 설정
+                    .isInPlaceItem(false)  // Service에서 설정
                     .build();
 
                 results.add(result);

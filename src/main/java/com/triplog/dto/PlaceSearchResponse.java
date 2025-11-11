@@ -33,6 +33,6 @@ public class PlaceSearchResponse {
         private String photoUrl;
         private String openingHours;
         private Double distance;            // 현재 위치에서 거리 (km)
-        private Boolean isInWishlist;       // 위시리스트에 있는지 여부
+        private Boolean isInPlaceItem;      // PlaceItem에 추가된 장소인지 여부
     }
 }
