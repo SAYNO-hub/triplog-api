@@ -84,12 +84,17 @@ public class ScheduleService {
         List<WishlistItem> wishlistItems = wishlistItemRepository.findByTripAndIsScheduled(trip, true);
         wishlistItems.forEach(WishlistItem::unmarkAsScheduled);
 
+        // visitOrder 자동 생성을 위한 카운터
+        int[] orderCounter = {1};
+
         List<ScheduleItem> scheduleItems = items.stream()
             .map(item -> {
                 Long placeId = ((Number) item.get("placeId")).longValue();
-                Integer visitOrder = ((Number) item.get("visitOrder")).intValue();
+                // visitOrder가 없으면 자동 생성
+                Integer visitOrder = item.containsKey("visitOrder") && item.get("visitOrder") != null ?
+                    ((Number) item.get("visitOrder")).intValue() : orderCounter[0]++;
                 String arrivalTimeStr = (String) item.get("arrivalTime");
-                Integer durationMinutes = item.containsKey("durationMinutes") ?
+                Integer durationMinutes = item.containsKey("durationMinutes") && item.get("durationMinutes") != null ?
                     ((Number) item.get("durationMinutes")).intValue() : null;
                 String aiComment = (String) item.get("aiComment");
 

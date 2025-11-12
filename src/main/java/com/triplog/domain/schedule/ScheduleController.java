@@ -73,11 +73,11 @@ public class ScheduleController {
     }
 
     /**
-     * 일정 일괄 추가 (명세서 경로)
-     * POST /api/trips/{tripId}/schedules/batch
+     * 일정 일괄 추가
+     * POST /api/trips/{tripId}/schedule/batch
      */
-    @PostMapping("/schedules/batch")
-    public ResponseEntity<List<Map<String, Object>>> batchAddScheduleItemsV2(
+    @PostMapping("/batch")
+    public ResponseEntity<List<Map<String, Object>>> batchAddScheduleItems(
         @PathVariable Long tripId,
         @RequestBody ScheduleBatchRequest request
     ) {
@@ -106,30 +106,6 @@ public class ScheduleController {
             .collect(Collectors.toList());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    /**
-     * 일정 일괄 추가 (레거시)
-     * POST /api/trips/{tripId}/schedule/batch
-     * @deprecated Use /schedules/batch instead
-     */
-    @PostMapping("/batch")
-    @Deprecated
-    public ResponseEntity<Map<String, Object>> batchAddScheduleItems(
-        @PathVariable Long tripId,
-        @RequestBody Map<String, Object> request
-    ) {
-        log.info("일정 일괄 추가 (legacy): tripId={}", tripId);
-
-        List<Map<String, Object>> items = (List<Map<String, Object>>) request.get("items");
-
-        List<ScheduleItem> scheduleItems = scheduleService.batchAddScheduleItems(tripId, items);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("count", scheduleItems.size());
-        response.put("message", "일정이 일괄 추가되었습니다");
-
-        return ResponseEntity.ok(response);
     }
 
     /**
