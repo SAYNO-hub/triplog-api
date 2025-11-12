@@ -33,10 +33,7 @@ public class Trip {
     private String destination;
 
     @Column(nullable = false)
-    private LocalDate startDate;
-
-    @Column(nullable = false)
-    private LocalDate endDate;
+    private LocalDate travelDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -65,12 +62,11 @@ public class Trip {
         PACKED     // 빡빡하게 (하루 7-8곳)
     }
 
-    public void updateTrip(String title, String destination, LocalDate startDate,
-                          LocalDate endDate, TravelStyle travelStyle) {
+    public void updateTrip(String title, String destination, LocalDate travelDate,
+                          TravelStyle travelStyle) {
         if (title != null) this.title = title;
         if (destination != null) this.destination = destination;
-        if (startDate != null) this.startDate = startDate;
-        if (endDate != null) this.endDate = endDate;
+        if (travelDate != null) this.travelDate = travelDate;
         if (travelStyle != null) this.travelStyle = travelStyle;
     }
 

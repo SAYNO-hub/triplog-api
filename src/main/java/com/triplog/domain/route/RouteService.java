@@ -1,7 +1,7 @@
 package com.triplog.domain.route;
 
 import com.triplog.domain.place.Place;
-import com.triplog.domain.placeitem.PlaceItem;
+import com.triplog.domain.schedule.ScheduleItem;
 import com.triplog.external.KakaoDirectionsClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,21 +33,21 @@ public class RouteService {
     /**
      * 장소 간 경로 정보 계산
      *
-     * @param placeItems 방문 순서대로 정렬된 장소 목록
+     * @param scheduleItems 방문 순서대로 정렬된 장소 목록
      * @param priority 경로 우선순위 (RECOMMEND, TIME, DISTANCE)
      * @return 경로 정보 목록
      */
-    public List<Map<String, Object>> calculateRoutes(List<PlaceItem> placeItems, String priority) {
+    public List<Map<String, Object>> calculateRoutes(List<ScheduleItem> scheduleItems, String priority) {
         List<Map<String, Object>> routes = new ArrayList<>();
 
-        if (placeItems == null || placeItems.size() < 2) {
+        if (scheduleItems == null || scheduleItems.size() < 2) {
             return routes;
         }
 
         // 연속된 장소 간의 경로 계산
-        for (int i = 0; i < placeItems.size() - 1; i++) {
-            PlaceItem from = placeItems.get(i);
-            PlaceItem to = placeItems.get(i + 1);
+        for (int i = 0; i < scheduleItems.size() - 1; i++) {
+            ScheduleItem from = scheduleItems.get(i);
+            ScheduleItem to = scheduleItems.get(i + 1);
 
             Place fromPlace = from.getPlace();
             Place toPlace = to.getPlace();

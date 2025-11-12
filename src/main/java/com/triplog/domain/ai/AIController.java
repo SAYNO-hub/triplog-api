@@ -1,7 +1,6 @@
 package com.triplog.domain.ai;
 
-import com.triplog.dto.WishlistDto;
-import com.triplog.domain.wishlist.WishlistService;
+import com.triplog.dto.AIConversationStartRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
@@ -13,30 +12,32 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/v1/trips/{tripId}/ai")
+@RequestMapping("/api/trips/{tripId}/ai")
 @RequiredArgsConstructor
 public class AIController {
 
     private final AIService aiService;
-    private final WishlistService wishlistService;
 
     /**
      * AI 대화 시작
-     * POST /api/v1/trips/{tripId}/ai/conversations
+     * POST /api/trips/{tripId}/ai/conversations
      */
     @PostMapping("/conversations")
     public ResponseEntity<Map<String, Object>> startConversation(
         @PathVariable Long tripId,
-        @RequestBody(required = false) Map<String, Object> request
+        @RequestBody(required = false) AIConversationStartRequest request
     ) {
         log.info("AI 대화 시작: tripId={}", tripId);
 
-        // 선택된 위시리스트 ID 추출
-        List<Long> selectedWishlistIds = request != null ?
-            (List<Long>) request.get("selectedWishlistIds") : null;
+        // 선택된 위시리스트 ID 추출 및 변환
+        List<Long> selectedWishlistIds = request != null && request.getSelectedWishlistIds() != null ?
+            request.getSelectedWishlistIds().stream()
+                .map(Long::parseLong)
+                .collect(Collectors.toList()) : null;
 
         AIConversation conversation = aiService.startConversation(tripId, selectedWishlistIds);
 
@@ -61,7 +62,7 @@ public class AIController {
 
     /**
      * 사용자 메시지 전송 및 AI 응답 (SSE 스트리밍)
-     * GET /api/v1/trips/{tripId}/ai/conversations/{conversationId}/stream
+     * GET /api/trips/{tripId}/ai/conversations/{conversationId}/stream
      */
     @GetMapping(value = "/conversations/{conversationId}/stream",
                produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -110,7 +111,7 @@ public class AIController {
 
     /**
      * 대화 메시지 목록 조회
-     * GET /api/v1/trips/{tripId}/ai/conversations/{conversationId}/messages
+     * GET /api/trips/{tripId}/ai/conversations/{conversationId}/messages
      */
     @GetMapping("/conversations/{conversationId}/messages")
     public ResponseEntity<Map<String, Object>> getMessages(
@@ -137,38 +138,4 @@ public class AIController {
         return ResponseEntity.ok(response);
     }
 
-    // TODO: AI 일정 적용 기능 (다음 주 구현 예정)
-    // POST /api/v1/trips/{tripId}/ai/conversations/{conversationId}/apply
-    /*
-    @PostMapping("/conversations/{conversationId}/apply")
-    public ResponseEntity<Map<String, Object>> applySchedule(
-        @PathVariable Long tripId,
-        @PathVariable Long conversationId
-    ) {
-        log.info("AI 일정 적용: conversationId={}", conversationId);
-
-        aiService.applySchedule(conversationId);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("message", "일정이 적용되었습니다");
-        response.put("conversationId", conversationId);
-        return ResponseEntity.ok(response);
-    }
-    */
-
-    /**
-     * 위시리스트 그룹핑 조회
-     * GET /api/v1/trips/{tripId}/ai/wishlists/grouped
-     */
-    @GetMapping("/wishlists/grouped")
-    public ResponseEntity<Map<String, List<WishlistDto>>> getWishlistsGrouped(
-        @PathVariable Long tripId,
-        @RequestParam(defaultValue = "country") String groupBy
-    ) {
-        log.info("위시리스트 그룹핑 조회: tripId={}, groupBy={}", tripId, groupBy);
-
-        Map<String, List<WishlistDto>> grouped = wishlistService.getWishlistsGrouped(tripId, groupBy);
-
-        return ResponseEntity.ok(grouped);
-    }
 }
