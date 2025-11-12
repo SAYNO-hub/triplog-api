@@ -1,6 +1,9 @@
 package com.triplog.domain.ai;
 
 import com.triplog.dto.AIConversationStartRequest;
+import com.triplog.dto.PlaceRecommendationRequest;
+import com.triplog.dto.RecommendedPlaceDto;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
@@ -136,6 +139,24 @@ public class AIController {
         Map<String, Object> response = new HashMap<>();
         response.put("messages", messageList);
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * AI 장소 추천
+     * POST /api/trips/{tripId}/ai/recommend-places
+     */
+    @PostMapping("/recommend-places")
+    public ResponseEntity<List<RecommendedPlaceDto>> recommendPlaces(
+        @PathVariable Long tripId,
+        @RequestBody @Valid PlaceRecommendationRequest request
+    ) {
+        log.info("AI 장소 추천 요청: tripId={}, location={}, count={}",
+            tripId, request.getLocation(), request.getCount());
+
+        List<RecommendedPlaceDto> recommendations =
+            aiService.recommendPlaces(request.getLocation(), request.getCount());
+
+        return ResponseEntity.ok(recommendations);
     }
 
 }

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -64,15 +65,15 @@ public class KakaoLocalClient {
                 builder.queryParam("size", size);
             }
 
-            String url = builder.toUriString();
+            URI uri = builder.build().encode().toUri();
 
-            log.debug("Kakao Local 키워드 검색: keyword={}, x={}, y={}", keyword, x, y);
+            log.debug("Kakao Local 키워드 검색: keyword={}, URI={}", keyword, uri);
 
             HttpHeaders headers = createHeaders();
             HttpEntity<String> entity = new HttpEntity<>(headers);
 
             ResponseEntity<Map> response = restTemplate.exchange(
-                url, HttpMethod.GET, entity, Map.class
+                uri, HttpMethod.GET, entity, Map.class
             );
 
             return parseSearchResponse(response.getBody());
@@ -114,15 +115,15 @@ public class KakaoLocalClient {
                 builder.queryParam("size", size);
             }
 
-            String url = builder.toUriString();
+            URI uri = builder.build().encode().toUri();
 
-            log.debug("Kakao Local 카테고리 검색: category={}, x={}, y={}", category, x, y);
+            log.debug("Kakao Local 카테고리 검색: category={}, URI={}", category, uri);
 
             HttpHeaders headers = createHeaders();
             HttpEntity<String> entity = new HttpEntity<>(headers);
 
             ResponseEntity<Map> response = restTemplate.exchange(
-                url, HttpMethod.GET, entity, Map.class
+                uri, HttpMethod.GET, entity, Map.class
             );
 
             return parseSearchResponse(response.getBody());

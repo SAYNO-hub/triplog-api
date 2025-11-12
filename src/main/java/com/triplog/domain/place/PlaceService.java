@@ -157,6 +157,11 @@ public class PlaceService {
         // 이미 DB에 있는지 확인 (Kakao ID로)
         return placeRepository.findByExternalPlaceId(kakaoPlaceId)
             .orElseGet(() -> {
+                // 좌표 필수 체크
+                if (document.getY() == null || document.getX() == null) {
+                    throw new IllegalArgumentException("장소 좌표 정보가 없습니다: " + document.getPlaceName());
+                }
+
                 // 카테고리 간략화
                 String category = parseKakaoCategory(document.getCategoryName());
 
@@ -195,8 +200,8 @@ public class PlaceService {
         result.put("categoryFull", doc.getCategoryName() != null ? doc.getCategoryName() : "");
         result.put("address", doc.getAddressName() != null ? doc.getAddressName() : "");
         result.put("roadAddress", doc.getRoadAddressName() != null ? doc.getRoadAddressName() : "");
-        result.put("latitude", doc.getY());
-        result.put("longitude", doc.getX());
+        result.put("latitude", doc.getY() != null ? Double.parseDouble(doc.getY()) : null);
+        result.put("longitude", doc.getX() != null ? Double.parseDouble(doc.getX()) : null);
         result.put("phone", doc.getPhone() != null ? doc.getPhone() : "");
         result.put("placeUrl", doc.getPlaceUrl() != null ? doc.getPlaceUrl() : "");
         result.put("distance", doc.getDistance() != null ? doc.getDistance() + "m" : "");

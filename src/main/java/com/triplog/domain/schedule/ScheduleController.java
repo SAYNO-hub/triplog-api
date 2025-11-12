@@ -76,7 +76,7 @@ public class ScheduleController {
      * 일정 일괄 추가 (명세서 경로)
      * POST /api/trips/{tripId}/schedules/batch
      */
-    @PostMapping("../schedules/batch")
+    @PostMapping("/schedules/batch")
     public ResponseEntity<List<Map<String, Object>>> batchAddScheduleItemsV2(
         @PathVariable Long tripId,
         @RequestBody ScheduleBatchRequest request

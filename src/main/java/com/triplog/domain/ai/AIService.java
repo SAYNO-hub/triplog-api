@@ -7,14 +7,18 @@ import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.wishlist.WishlistItem;
 import com.triplog.domain.wishlist.WishlistItemRepository;
 import com.triplog.domain.schedule.ScheduleService;
+import com.triplog.dto.RecommendedPlaceDto;
+import com.triplog.external.KakaoLocalClient;
 import com.triplog.external.OpenAIClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -28,6 +32,7 @@ public class AIService {
     private final WishlistItemRepository wishlistItemRepository;
     private final ScheduleService scheduleService;
     private final OpenAIClient openAIClient;
+    private final KakaoLocalClient kakaoLocalClient;
     private final ObjectMapper objectMapper;
 
     /**
@@ -146,6 +151,136 @@ public class AIService {
         scheduleService.batchAddScheduleItems(tripId, scheduleItems);
 
         log.info("AI 일정 적용 완료: conversationId={}, items={}", conversationId, scheduleItems.size());
+    }
+
+    /**
+     * AI 장소 추천 (location만으로 인기 장소 추천)
+     * 외부 API 호출만 수행하므로 트랜잭션 불필요
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public List<RecommendedPlaceDto> recommendPlaces(String location, Integer count) {
+        if (location == null || location.trim().isEmpty()) {
+            throw new IllegalArgumentException("여행 지역을 입력해주세요");
+        }
+
+        int recommendCount = (count != null && count > 0) ? count : 3;
+
+        // 1. OpenAI에 장소 추천 요청
+        String systemPrompt = """
+            당신은 한국 여행 전문가입니다.
+            사용자가 입력한 지역의 인기 있고 유명한 관광 명소, 맛집, 카페 등을 추천해주세요.
+
+            응답은 반드시 다음 JSON 배열 형식으로만 작성하세요:
+            [
+              {
+                "placeName": "장소명",
+                "reason": "추천 이유 (한 문장)",
+                "searchKeyword": "카카오맵 검색용 키워드 (장소명 + 지역명)"
+              }
+            ]
+
+            주의사항:
+            - JSON 배열만 출력하세요 (다른 텍스트 포함 금지)
+            - 실제로 존재하는 유명한 장소만 추천
+            - searchKeyword는 카카오맵에서 정확히 검색될 수 있도록 작성
+            """;
+
+        String userPrompt = String.format("%s에서 꼭 가봐야 할 인기 장소 %d곳을 추천해주세요.", location, recommendCount);
+
+        String aiResponse = openAIClient.chatCompletion(systemPrompt, userPrompt);
+
+        if (aiResponse == null || aiResponse.trim().isEmpty()) {
+            log.error("OpenAI API 응답 없음");
+            return new ArrayList<>();
+        }
+
+        log.info("AI 응답: {}", aiResponse);
+
+        // 2. JSON 파싱
+        List<Map<String, Object>> recommendations;
+        try {
+            // JSON 배열 추출 (앞뒤 텍스트 제거)
+            String jsonArray = extractJsonArray(aiResponse);
+            recommendations = objectMapper.readValue(jsonArray, List.class);
+        } catch (JsonProcessingException e) {
+            log.error("AI 응답 JSON 파싱 실패: {}", aiResponse, e);
+            return new ArrayList<>();
+        }
+
+        // 3. 각 추천 장소를 Kakao API로 검색
+        List<RecommendedPlaceDto> results = new ArrayList<>();
+
+        for (Map<String, Object> rec : recommendations) {
+            String placeName = (String) rec.get("placeName");
+            String reason = (String) rec.get("reason");
+            String searchKeyword = (String) rec.get("searchKeyword");
+
+            if (searchKeyword == null || searchKeyword.isEmpty()) {
+                searchKeyword = placeName + " " + location;
+            }
+
+            // Kakao API로 검색
+            KakaoLocalClient.SearchResponse searchResponse =
+                kakaoLocalClient.searchByKeyword(searchKeyword, null, null, null, 1, 1);
+
+            if (searchResponse.getDocuments() != null && !searchResponse.getDocuments().isEmpty()) {
+                // 첫 번째 검색 결과 사용
+                KakaoLocalClient.PlaceDocument doc = searchResponse.getDocuments().get(0);
+
+                RecommendedPlaceDto dto = RecommendedPlaceDto.builder()
+                    .placeName(doc.getPlaceName())
+                    .reason(reason)
+                    .category(parseKakaoCategory(doc.getCategoryName()))
+                    .address(doc.getAddressName())
+                    .roadAddress(doc.getRoadAddressName())
+                    .latitude(doc.getY() != null ? Double.parseDouble(doc.getY()) : null)
+                    .longitude(doc.getX() != null ? Double.parseDouble(doc.getX()) : null)
+                    .phone(doc.getPhone())
+                    .placeUrl(doc.getPlaceUrl())
+                    .externalPlaceId(doc.getId())
+                    .build();
+
+                results.add(dto);
+                log.info("장소 추천 성공: {}", doc.getPlaceName());
+            } else {
+                log.warn("Kakao 검색 결과 없음: keyword={}", searchKeyword);
+            }
+        }
+
+        return results;
+    }
+
+    /**
+     * JSON 배열 추출 (AI 응답에서 순수 JSON만 추출)
+     */
+    private String extractJsonArray(String text) {
+        int start = text.indexOf('[');
+        int end = text.lastIndexOf(']');
+
+        if (start >= 0 && end > start) {
+            return text.substring(start, end + 1);
+        }
+
+        // JSON 배열이 없으면 원본 반환
+        return text;
+    }
+
+    /**
+     * Kakao 카테고리명 파싱
+     */
+    private String parseKakaoCategory(String categoryName) {
+        if (categoryName == null || categoryName.isEmpty()) {
+            return "기타";
+        }
+
+        if (categoryName.contains("음식점")) return "맛집";
+        if (categoryName.contains("카페")) return "카페";
+        if (categoryName.contains("관광명소")) return "관광지";
+        if (categoryName.contains("문화시설")) return "문화시설";
+        if (categoryName.contains("숙박")) return "숙박";
+
+        String[] parts = categoryName.split(" > ");
+        return parts[parts.length - 1];
     }
 
     // Helper methods

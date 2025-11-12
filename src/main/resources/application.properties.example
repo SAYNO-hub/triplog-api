@@ -21,9 +21,6 @@ logging.level.org.hibernate.SQL=DEBUG
 logging.level.org.hibernate.type.descriptor.sql.BasicBinder=TRACE
 logging.level.com.triplog=DEBUG
 
-# Google Places API
-google.places.api.key=YOUR_GOOGLE_PLACES_API_KEY
-
 # Kakao API
 kakao.rest.api.key=YOUR_KAKAO_REST_API_KEY
 
