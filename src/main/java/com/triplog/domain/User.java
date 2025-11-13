@@ -38,6 +38,9 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(nullable = false)
+    private boolean emailVerified = false;  // 기본 false
+
     public User(String email, String password, String provider) {
         this.email = email;
         this.password = password;
@@ -52,5 +55,17 @@ public class User {
 
     public void updateNickname(String nickname) {
         this.nickname = nickname;
+    }
+
+    public void updatePassword(String encoded) {
+        this.password = encoded;
+    }
+
+    public void markEmailVerified() {
+        this.emailVerified = true;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
     }
 }

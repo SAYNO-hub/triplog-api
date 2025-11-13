@@ -1,15 +1,17 @@
 package com.triplog.dto.auth;
 
-import lombok.Builder;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 @Getter
-@Builder
+@AllArgsConstructor
 public class UserResponseDto {
     private Long id;
     private String email;
     private String nickname;
     private String provider;
-    private String createdAt;
-    private String updatedAt;
+
+    public static UserResponseDto from(com.triplog.domain.User u) {
+        return new UserResponseDto(u.getId(), u.getEmail(), u.getNickname(), u.getProvider());
+    }
 }
