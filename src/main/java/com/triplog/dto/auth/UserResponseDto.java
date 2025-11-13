@@ -1,5 +1,6 @@
 package com.triplog.dto.auth;
 
+import com.triplog.domain.user.User;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -11,7 +12,7 @@ public class UserResponseDto {
     private String nickname;
     private String provider;
 
-    public static UserResponseDto from(com.triplog.domain.User u) {
+    public static UserResponseDto from(User u) {
         return new UserResponseDto(u.getId(), u.getEmail(), u.getNickname(), u.getProvider());
     }
 }

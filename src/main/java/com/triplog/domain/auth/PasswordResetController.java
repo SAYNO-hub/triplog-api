@@ -1,8 +1,8 @@
-package com.triplog.controller;
+package com.triplog.domain.auth;
 
+import com.triplog.domain.email.MagicLinkService;
 import com.triplog.dto.user.PasswordResetConfirmDto;
 import com.triplog.dto.user.PasswordResetRequestDto;
-import com.triplog.service.MagicLinkService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;

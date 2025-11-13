@@ -1,6 +1,11 @@
 package com.triplog.domain.user;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -25,29 +30,51 @@ public class User {
     @Column(nullable = false)
     private String email;
 
-    @Column(nullable = false)
-    private String username;
-
-    private String profileImage;
+    @Column(nullable = true)
+    private String password;
 
     @Column(nullable = false)
-    @Enumerated(EnumType.STRING)
-    private Provider provider;
+    private String provider;
 
-    @CreatedDate
+    @Column(nullable = true)
+    private String nickname;
+
+    @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    public enum Provider {
-        KAKAO, GOOGLE
+    @UpdateTimestamp
+    @Column(nullable = false)
+    private LocalDateTime updatedAt;
+
+    @Column(nullable = false)
+    private boolean emailVerified = false;  // 기본 false
+
+    public User(String email, String password, String provider) {
+        this.email = email;
+        this.password = password;
+        this.provider = provider;
     }
 
-    public void updateProfile(String username, String profileImage) {
-        if (username != null) {
-            this.username = username;
+    public void encodePassword(PasswordEncoder passwordEncoder) {
+        if (this.password != null) {
+            this.password = passwordEncoder.encode(this.password);
         }
-        if (profileImage != null) {
-            this.profileImage = profileImage;
-        }
+    }
+
+    public void updateNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    public void updatePassword(String encoded) {
+        this.password = encoded;
+    }
+
+    public void markEmailVerified() {
+        this.emailVerified = true;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerified;
     }
 }

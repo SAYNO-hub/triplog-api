@@ -1,9 +1,8 @@
-package com.triplog.controller;
+package com.triplog.domain.auth;
 
+import com.triplog.domain.email.MagicLinkService;
+import com.triplog.domain.user.UserRepository;
 import com.triplog.dto.auth.*;
-import com.triplog.repository.UserRepository;
-import com.triplog.service.AuthService;
-import com.triplog.service.MagicLinkService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
