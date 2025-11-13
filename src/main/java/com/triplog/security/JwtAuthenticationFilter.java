@@ -67,10 +67,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String method = request.getMethod();
 
         if ("OPTIONS".equalsIgnoreCase(method)) return true;      // CORS Preflight
+
+        if (uri.startsWith("/v3/api-docs/")) return true;
+        if (uri.equals("/swagger-ui.html")) return true;
+        if (uri.startsWith("/swagger-ui/")) return true;
+        if (uri.startsWith("/swagger-resources/")) return true;
+        if (uri.startsWith("/webjars/")) return true;
+
         if (uri.startsWith("/api/auth/")) return true;            // 로그인/회원가입/로그아웃
         if (uri.startsWith("/public/")) return true;              // 공유 링크
         if (uri.equals("/health")) return true;                   // 헬스 체크
         if (uri.equals("/error")) return true;                    // 기본 에러 핸들러
+
         return false;
     }
 
