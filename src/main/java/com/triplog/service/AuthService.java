@@ -8,6 +8,7 @@ import com.triplog.dto.auth.SignupRequestDto;
 import com.triplog.dto.auth.SignupResponseDto;
 import com.triplog.repository.UserRepository;
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -21,18 +22,21 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JweProvider jweProvider;
+    private final MagicLinkService magicLinkService;
 
     @Transactional
-    public SignupResponseDto signup(SignupRequestDto req) {
-        userRepository.findByEmail(req.getEmail())
-                .ifPresent(u -> {
-                    throw new IllegalArgumentException("이미 존재하는 이메일입니다.");
-                });
+    public SignupResponseDto signup(SignupRequestDto req, HttpServletRequest httpReq) {
+        if (userRepository.existsByEmailAndProvider(req.getEmail(), "local")) {
+            throw new IllegalArgumentException("이미 존재하는 이메일입니다.");
+        }
 
         User user = new User(req.getEmail(), req.getPassword(), "local");
         user.updateNickname(req.getNickname());
         user.encodePassword(passwordEncoder);
         userRepository.save(user);
+
+        String base = resolveBaseUrl(httpReq);
+        magicLinkService.sendSignupVerifyLink(user.getEmail(), base);
 
         return new SignupResponseDto(
                 user.getId(),
@@ -42,6 +46,12 @@ public class AuthService {
         );
     }
 
+    // todo: 후에 리팩토링으로 한 파일로 합칠 예정
+    private String resolveBaseUrl(HttpServletRequest req) {
+        String host = req.getHeader("X-Frontend-Base-Url");
+        return (host != null && !host.isBlank()) ? host : "http://localhost:3000";
+    }
+
     @Transactional
     public LoginResponseDto login(LoginRequestDto req, HttpServletResponse response) {
         User user = userRepository.findByEmail(req.getEmail())
@@ -49,6 +59,10 @@ public class AuthService {
 
         if (user.getPassword() == null || !passwordEncoder.matches(req.getPassword(), user.getPassword())) {
             throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
+        }
+
+        if (!user.isEmailVerified()) {
+            throw new IllegalStateException("EMAIL_NOT_VERIFIED");
         }
 
         try {
