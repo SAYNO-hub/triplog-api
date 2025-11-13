@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trips/{tripId}/schedule")
+@RequestMapping("/api/trip/{tripId}/schedule")
 @RequiredArgsConstructor
 public class ScheduleController {
 

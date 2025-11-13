@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trips/{tripId}/wishlist")
+@RequestMapping("/api/trip/{tripId}/wishlist")
 @RequiredArgsConstructor
 public class WishlistController {
 

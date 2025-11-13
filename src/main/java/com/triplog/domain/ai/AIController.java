@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trips/{tripId}/ai")
+@RequestMapping("/api/trip/{tripId}/ai")
 @RequiredArgsConstructor
 public class AIController {
 

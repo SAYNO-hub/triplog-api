@@ -1,7 +1,6 @@
 package com.triplog.domain.place;
 
 import com.triplog.dto.PlaceDetailResponseDto;
-import com.triplog.external.KakaoLocalClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -16,7 +15,7 @@ import java.util.Map;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/places")
+@RequestMapping("/api/place")
 @RequiredArgsConstructor
 public class PlaceController {
 
