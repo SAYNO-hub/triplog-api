@@ -1,4 +1,4 @@
-package com.triplog.domain;
+package com.triplog.domain.email;
 
 import jakarta.persistence.*;
 import lombok.Getter;

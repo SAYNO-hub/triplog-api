@@ -1,11 +1,9 @@
-package com.triplog.service;
+package com.triplog.domain.email;
 
-import com.triplog.domain.EmailToken;
-import com.triplog.domain.User;
+import com.triplog.domain.user.User;
+import com.triplog.domain.user.UserRepository;
 import com.triplog.dto.user.PasswordResetConfirmDto;
 import com.triplog.dto.user.PasswordResetRequestDto;
-import com.triplog.repository.EmailTokenRepository;
-import com.triplog.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
