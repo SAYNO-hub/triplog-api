@@ -58,9 +58,17 @@ public class SecurityConfig {
                         // CORS preflight (OPTIONS 요청 전부 허용)
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/public/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/health").permitAll()
+                        .requestMatchers(
+                                "/v3/api-docs/**",
+                                "/swagger-ui.html",
+                                "/swagger-ui/**"
+                        ).permitAll()
+
+                        .requestMatchers(
+                                "/api/auth/**",
+                                "/api/public/**",
+                                "/health"
+                        ).permitAll()
                         .requestMatchers("/api/**").authenticated()
 
                         // 나머지는 일단 막기 (필요 시 permitAll로 변경)
@@ -81,7 +89,7 @@ public class SecurityConfig {
                         })
                 )
 
-                // 우리 JWE 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
+                // JWE 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
                 .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
