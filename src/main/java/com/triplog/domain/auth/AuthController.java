@@ -56,7 +56,7 @@ public class AuthController {
                               "email": "user@gmail.com",
                               "password": "P@ssw0rd!",
                               "nickname": "구름이",
-                              "provider": "local"
+                              "provider": "LOCAL"
                             }
                             """
                 )
@@ -75,7 +75,7 @@ public class AuthController {
                                   "id": 1,
                                   "email": "user@gmail.com",
                                   "nickname": "구름이",
-                                  "provider": "local"
+                                  "provider": "LOCAL"
                                 }
                                 """
                     )
@@ -226,12 +226,10 @@ public class AuthController {
                         name = "Login Response",
                         value = """
                                 {
-                                  "accessToken": "eyJlbmMiOiJBMjU2R0NNIiwiYWxnIjoiZGlyIn0....",
-                                  "tokenType": "Bearer",
                                   "id": 1,
                                   "email": "user@gmail.com",
                                   "nickname": "구름이",
-                                  "provider": "local"
+                                  "provider": "LOCAL"
                                 }
                                 """
                     )
@@ -308,11 +306,12 @@ public class AuthController {
                         value = """
                                 {
                                   "accessToken": "eyJlbmMiOiJBMjU2R0NNIiwiYWxnIjoiZGlyIn0....",
-                                  "tokenType": "Bearer",
-                                  "id": 1,
-                                  "email": "user@gmail.com",
-                                  "nickname": "구름이",
-                                  "provider": "local"
+                                  "user": {
+                                    "id": 1,
+                                    "email": "user@gmail.com",
+                                    "nickname": "구름이",
+                                    "provider": "LOCAL"
+                                  }
                                 }
                                 """
                     )
@@ -320,15 +319,13 @@ public class AuthController {
             )
         }
     )
-
     @PostMapping("/login-test")
-    public ResponseEntity<LoginResponseDto> loginForTesting(
-            @Valid @RequestBody LoginRequestDto request,
-            HttpServletResponse response
+    public ResponseEntity<LoginTestResponseDto> loginForTesting(
+            @Valid @RequestBody LoginRequestDto request
     ) {
-        return ResponseEntity.ok(authService.login(request, response));
+        LoginTestResponseDto body = authService.loginForTest(request);
+        return ResponseEntity.ok(body);
     }
-
 
     /**
      * 개발 단계용: 프론트엔드 베이스 URL 결정
