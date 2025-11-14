@@ -21,7 +21,7 @@ public class SignupRequestDto {
     @Schema(description = "로그인에 사용할 이메일(아이디) : 실제 이메일이어야 함", example = "user@gmail.com")
     private String email;
 
-    @Size(min = 4, max = 64)
+    @Size(min = 8, max = 64)
     @Schema(description = "로그인 비밀번호", example = "P@ssw0rd!")
     private String password; // 로컬 가입만 비번 필요
 

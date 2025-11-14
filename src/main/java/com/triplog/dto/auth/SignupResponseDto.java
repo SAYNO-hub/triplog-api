@@ -1,6 +1,7 @@
 package com.triplog.dto.auth;
 
 import com.triplog.domain.auth.AuthProvider;
+import com.triplog.domain.user.User;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -20,4 +21,13 @@ public class SignupResponseDto {
 
     @Schema(description = "가입 공급자 (LOCAL / KAKAO / GOOGLE 등)", example = "LOCAL")
     private final AuthProvider provider;
+
+    public static SignupResponseDto from(User user) {
+        return new SignupResponseDto(
+                user.getId(),
+                user.getEmail(),
+                user.getNickname(),
+                user.getProvider()
+        );
+    }
 }
