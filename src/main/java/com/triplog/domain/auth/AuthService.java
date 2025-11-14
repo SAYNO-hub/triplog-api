@@ -4,10 +4,7 @@ import com.triplog.common.JweProvider;
 import com.triplog.domain.email.MagicLinkService;
 import com.triplog.domain.user.User;
 import com.triplog.domain.user.UserRepository;
-import com.triplog.dto.auth.LoginRequestDto;
-import com.triplog.dto.auth.LoginResponseDto;
-import com.triplog.dto.auth.SignupRequestDto;
-import com.triplog.dto.auth.SignupResponseDto;
+import com.triplog.dto.auth.*;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -82,6 +79,43 @@ public class AuthService {
                     user.getNickname(),
                     user.getProvider()
             );
+        } catch (Exception e) {
+            throw new RuntimeException("토큰 생성 실패: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Postman 테스트용 로그인
+     * - 쿠키는 세팅하지 않고, 액세스 토큰만 응답 바디로 반환
+     */
+    @Transactional
+    public LoginTestResponseDto loginForTest(LoginRequestDto req) {
+        User user = userRepository.findByEmail(req.getEmail())
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 이메일입니다."));
+
+        if (user.getPassword() == null ||
+                !passwordEncoder.matches(req.getPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
+        }
+
+        if (!user.isEmailVerified()) {
+            throw new IllegalStateException("EMAIL_NOT_VERIFIED");
+        }
+
+        try {
+            String token = jweProvider.createToken(
+                    user.getEmail(),
+                    user.getProvider()
+            );
+
+            LoginResponseDto loginResponse = new LoginResponseDto(
+                    user.getId(),
+                    user.getEmail(),
+                    user.getNickname(),
+                    user.getProvider()
+            );
+
+            return new LoginTestResponseDto(token, loginResponse);
         } catch (Exception e) {
             throw new RuntimeException("토큰 생성 실패: " + e.getMessage(), e);
         }
