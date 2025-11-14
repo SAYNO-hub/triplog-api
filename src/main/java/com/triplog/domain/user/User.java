@@ -1,5 +1,6 @@
 package com.triplog.domain.user;
 
+import com.triplog.domain.auth.AuthProvider;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -27,16 +28,17 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 255)
     private String email;
 
-    @Column(nullable = true)
+    @Column(nullable = true, length = 255)
     private String password;
 
-    @Column(nullable = false)
-    private String provider;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private AuthProvider provider;
 
-    @Column(nullable = true)
+    @Column(nullable = true, length = 20)
     private String nickname;
 
     @CreationTimestamp
@@ -50,24 +52,23 @@ public class User {
     @Column(nullable = false)
     private boolean emailVerified = false;  // 기본 false
 
-    public User(String email, String password, String provider) {
-        this.email = email;
-        this.password = password;
-        this.provider = provider;
+    // === 생성 정적 팩토리 ===
+    public static User createLocalUser(String email, String encodedPassword, String nickname) {
+        User user = new User();
+        user.email = email;
+        user.password = encodedPassword;   // 이미 인코딩된 비밀번호만 받음
+        user.nickname = nickname;
+        user.provider = AuthProvider.LOCAL;
+        return user;
     }
 
-    public void encodePassword(PasswordEncoder passwordEncoder) {
-        if (this.password != null) {
-            this.password = passwordEncoder.encode(this.password);
-        }
-    }
-
+    // === 도메인 메서드 ===
     public void updateNickname(String nickname) {
         this.nickname = nickname;
     }
 
-    public void updatePassword(String encoded) {
-        this.password = encoded;
+    public void updatePassword(String encodedPassword) {
+        this.password = encodedPassword;
     }
 
     public void markEmailVerified() {

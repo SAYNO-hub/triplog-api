@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,60 +38,60 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                // CORS (프론트 포트 맞춰서 추가 가능, 기본 3000 으로 설정)
-                .cors(cors -> cors.configurationSource(req -> {
-                    CorsConfiguration c = new CorsConfiguration();
-                    c.setAllowedOrigins(List.of("http://localhost:3000"));
-                    c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-                    c.setAllowedHeaders(List.of("*"));
-                    c.setExposedHeaders(List.of("Authorization", "Content-Disposition")); // 프론트에서 토큰/파일명 헤더 읽기 허용
-                    c.setAllowCredentials(true);
-                    return c;
-                }))
+            // CORS (프론트 포트 맞춰서 추가 가능, 기본 3000 으로 설정)
+            .cors(cors -> cors.configurationSource(req -> {
+                CorsConfiguration c = new CorsConfiguration();
+                c.setAllowedOrigins(List.of("http://localhost:3000"));
+                c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+                c.setAllowedHeaders(List.of("*"));
+                c.setExposedHeaders(List.of("Authorization", "Content-Disposition")); // 프론트에서 토큰/파일명 헤더 읽기 허용
+                c.setAllowCredentials(true);
+                return c;
+            }))
 
-                // CSRF/세션/기본 로그인 비활성화 - JWT 기반 인증만 사용
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .httpBasic(b -> b.disable())
-                .formLogin(f -> f.disable())
+            // CSRF/세션/기본 로그인 비활성화 - JWT 기반 인증만 사용
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .httpBasic(AbstractHttpConfigurer::disable)
+            .formLogin(AbstractHttpConfigurer::disable)
 
-                .authorizeHttpRequests(auth -> auth
-                        // CORS preflight (OPTIONS 요청 전부 허용)
-                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+            .authorizeHttpRequests(auth -> auth
+                // CORS preflight (OPTIONS 요청 전부 허용)
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        .requestMatchers(
-                                "/v3/api-docs/**",
-                                "/swagger-ui.html",
-                                "/swagger-ui/**"
-                        ).permitAll()
+                .requestMatchers(
+                        "/v3/api-docs/**",
+                        "/swagger-ui.html",
+                        "/swagger-ui/**"
+                ).permitAll()
 
-                        .requestMatchers(
-                                "/api/auth/**",
-                                "/api/public/**",
-                                "/health"
-                        ).permitAll()
-                        .requestMatchers("/api/**").authenticated()
+                .requestMatchers(
+                        "/api/auth/**",
+                        "/api/public/**",
+                        "/health"
+                ).permitAll()
+                .requestMatchers("/api/**").authenticated()
 
-                        // 나머지는 일단 막기 (필요 시 permitAll로 변경)
-                        .anyRequest().denyAll()
-                )
+                // 나머지는 일단 막기 (필요 시 permitAll로 변경)
+                .anyRequest().denyAll()
+            )
 
-                // 에러 응답(JSON) - 프론트 디버깅 편의
-                .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((req, res, e) -> {
-                            res.setStatus(401);
-                            res.setContentType("application/json;charset=UTF-8");
-                            res.getWriter().write("{\"error\":\"Unauthorized\"}");
-                        })
-                        .accessDeniedHandler((req, res, e) -> {
-                            res.setStatus(403);
-                            res.setContentType("application/json;charset=UTF-8");
-                            res.getWriter().write("{\"error\":\"Forbidden\"}");
-                        })
-                )
+            // 에러 응답(JSON) - 프론트 디버깅 편의
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((req, res, e) -> {
+                    res.setStatus(401);
+                    res.setContentType("application/json;charset=UTF-8");
+                    res.getWriter().write("{\"error\":\"Unauthorized\"}");
+                })
+                .accessDeniedHandler((req, res, e) -> {
+                    res.setStatus(403);
+                    res.setContentType("application/json;charset=UTF-8");
+                    res.getWriter().write("{\"error\":\"Forbidden\"}");
+                })
+            )
 
-                // JWE 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
-                .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
+            // JWE 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
+            .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

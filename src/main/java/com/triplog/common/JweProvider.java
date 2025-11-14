@@ -8,6 +8,7 @@ import com.nimbusds.jose.crypto.DirectDecrypter;
 import com.nimbusds.jose.crypto.DirectEncrypter;
 import com.nimbusds.jwt.EncryptedJWT;
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.triplog.domain.auth.AuthProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -26,12 +27,12 @@ public class JweProvider {
     }
 
     // email(=subject), provider만 싣기
-    public String createToken(String email, String provider) throws JOSEException {
+    public String createToken(String email, AuthProvider provider) throws JOSEException {
         Date now = new Date();
 
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(email)
-                .issueTime(now)
+                .issueTime(new Date())
                 .expirationTime(new Date(now.getTime() + EXP))
                 .claim("provider", provider)
                 .build();

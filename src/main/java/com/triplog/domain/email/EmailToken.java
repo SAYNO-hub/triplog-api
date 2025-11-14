@@ -6,8 +6,10 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+import static lombok.AccessLevel.PROTECTED;
+
 @Getter
-@NoArgsConstructor
+@NoArgsConstructor(access = PROTECTED) // JPA용 기본 생성자
 @Entity
 @Table(name = "email_tokens", indexes = {
         @Index(columnList = "token", unique = true),
@@ -26,29 +28,47 @@ public class EmailToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String email;      // 대상 사용자 이메일
+    @Column(nullable = false, length = 255)
+    private String email;
+
     @Column(nullable = false, unique = true, length = 128)
-    private String token; // UUID 등
+    private String token;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private Purpose purpose;
 
     @Column(nullable = false)
     private LocalDateTime expiresAt;
+
     @Column(nullable = false)
     private boolean used = false;
 
     @Column(nullable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt;
 
-    public EmailToken(String email, String token, Purpose purpose, LocalDateTime expiresAt) {
+    // 실제로 값 채울 때 쓰는 private 생성자
+    private EmailToken(String email,
+                       String token,
+                       Purpose purpose,
+                       LocalDateTime expiresAt) {
         this.email = email;
         this.token = token;
         this.purpose = purpose;
         this.expiresAt = expiresAt;
+        this.createdAt = LocalDateTime.now();
+        this.used = false;
     }
 
+    // === 팩토리 메서드 ===
+    public static EmailToken create(String email,
+                                    String token,
+                                    Purpose purpose,
+                                    LocalDateTime expiresAt) {
+        return new EmailToken(email, token, purpose, expiresAt);
+    }
+
+    // === 도메인 로직 ===
     public boolean isExpired() {
         return LocalDateTime.now().isAfter(expiresAt);
     }

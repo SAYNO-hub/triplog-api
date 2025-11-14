@@ -42,9 +42,13 @@ public class MagicLinkService {
         String token = java.util.UUID.randomUUID().toString().replace("-", "");
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(EXPIRE_MINUTES);
 
-        EmailToken t = new EmailToken(email, token, EmailToken.Purpose.SIGNUP_VERIFY, expiresAt);
+        EmailToken t = EmailToken.create(
+                email,
+                token,
+                EmailToken.Purpose.SIGNUP_VERIFY,
+                expiresAt
+        );
         emailTokenRepository.save(t);
-
         // 프론트에서 토큰 검증 후 성공 화면(+자동로그인/리다이렉트) 구성
         String redirect = "/email/verify"; // 프론트 경로 예시
         String url = appBaseUrl + "/auth/password/verify?token="
@@ -93,7 +97,7 @@ public class MagicLinkService {
         String token = UUID.randomUUID().toString().replace("-", "");
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(EXPIRE_MINUTES);
 
-        EmailToken emailToken = new EmailToken(
+        EmailToken emailToken = EmailToken.create(
                 req.getEmail(),
                 token,
                 EmailToken.Purpose.PASSWORD_RESET,
@@ -152,7 +156,7 @@ public class MagicLinkService {
         String token = java.util.UUID.randomUUID().toString().replace("-", "");
         LocalDateTime expiresAt = LocalDateTime.now().plusMinutes(EXPIRE_MINUTES);
 
-        EmailToken t = new EmailToken(
+        EmailToken t = EmailToken.create(
                 me.getEmail(),
                 token,
                 EmailToken.Purpose.PASSWORD_CHANGE,
