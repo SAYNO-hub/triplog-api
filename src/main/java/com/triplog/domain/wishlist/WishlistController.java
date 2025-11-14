@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trips/{tripId}/wishlist")
+@RequestMapping("/api/trip/{tripId}/wishlist")
 @RequiredArgsConstructor
 public class WishlistController {
 
@@ -25,24 +25,15 @@ public class WishlistController {
 
     /**
      * 위시리스트 조회
-     * GET /api/trips/{tripId}/wishlist?status=UNSET
+     * GET /api/trip/{tripId}/wishlist
      */
     @GetMapping
     public ResponseEntity<List<WishlistResponseDto>> getWishlistItems(
-        @PathVariable Long tripId,
-        @RequestParam(required = false) String status
+        @PathVariable Long tripId
     ) {
-        log.info("위시리스트 조회: tripId={}, status={}", tripId, status);
+        log.info("위시리스트 조회: tripId={}", tripId);
 
-        // status 파라미터를 boolean으로 변환
-        Boolean isScheduled = null;
-        if ("SCHEDULED".equals(status)) {
-            isScheduled = true;
-        } else if ("UNSET".equals(status)) {
-            isScheduled = false;
-        }
-
-        List<WishlistItem> items = wishlistService.getWishlistItems(tripId, isScheduled);
+        List<WishlistItem> items = wishlistService.getWishlistItems(tripId, null);
 
         List<WishlistResponseDto> response = items.stream()
             .map(WishlistResponseDto::from)
@@ -53,7 +44,7 @@ public class WishlistController {
 
     /**
      * 위시리스트 추가
-     * POST /api/trips/{tripId}/wishlist
+     * POST /api/trip/{tripId}/wishlist
      */
     @PostMapping
     public ResponseEntity<Map<String, Object>> addWishlistItem(
@@ -66,7 +57,7 @@ public class WishlistController {
         WishlistItem item = wishlistService.addWishlistItem(
             tripId,
             placeId,
-            request.getUserMemo(),
+            null, // memo 불필요
             request.getIsAiSuggested()
         );
 
@@ -74,7 +65,6 @@ public class WishlistController {
         response.put("wishlistId", item.getId() != null ? item.getId().toString() : null);
         response.put("tripId", tripId.toString());
         response.put("placeId", request.getPlaceId());
-        response.put("status", item.getIsScheduled() ? "SCHEDULED" : "UNSET");
         response.put("createdAt", item.getCreatedAt() != null ?
             item.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) + "Z" : null);
 
@@ -83,7 +73,7 @@ public class WishlistController {
 
     /**
      * 위시리스트 삭제
-     * DELETE /api/trips/{tripId}/wishlist/{wishlistId}
+     * DELETE /api/trip/{tripId}/wishlist/{wishlistId}
      */
     @DeleteMapping("/{wishlistId}")
     public ResponseEntity<Void> removeWishlistItem(
@@ -95,42 +85,5 @@ public class WishlistController {
         wishlistService.removeWishlistItem(wishlistId);
 
         return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * 메모 수정
-     * PATCH /api/trips/{tripId}/wishlist/{wishlistId}/memo
-     */
-    @PatchMapping("/{wishlistId}/memo")
-    public ResponseEntity<Map<String, Object>> updateMemo(
-        @PathVariable Long tripId,
-        @PathVariable Long wishlistId,
-        @RequestBody WishlistUpdateMemoRequest request
-    ) {
-        log.info("메모 수정: tripId={}, wishlistId={}", tripId, wishlistId);
-
-        WishlistItem item = wishlistService.updateMemo(wishlistId, request.getMemo());
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("wishlistId", item.getId() != null ? item.getId().toString() : null);
-        response.put("userMemo", item.getUserMemo());
-        response.put("message", "메모가 수정되었습니다");
-
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * 위시리스트 통계
-     * GET /api/trips/{tripId}/wishlist/stats
-     */
-    @GetMapping("/stats")
-    public ResponseEntity<Map<String, Object>> getWishlistStats(
-        @PathVariable Long tripId
-    ) {
-        log.info("위시리스트 통계 조회: tripId={}", tripId);
-
-        Map<String, Object> stats = wishlistService.getWishlistStats(tripId);
-
-        return ResponseEntity.ok(stats);
     }
 }

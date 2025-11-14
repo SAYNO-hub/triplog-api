@@ -42,15 +42,6 @@ public class ScheduleItem {
 
     private Integer durationMinutes;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    @Builder.Default
-    private VisitStatus status = VisitStatus.PLANNED;
-
-    private LocalDateTime visitedAt;
-
-    private Float userRating;
-
     @Column(columnDefinition = "TEXT")
     private String userMemo;
 
@@ -60,12 +51,6 @@ public class ScheduleItem {
     @CreatedDate
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
-
-    public enum VisitStatus {
-        PLANNED,   // 방문 예정
-        VISITED,   // 방문 완료
-        SKIPPED    // 건너뜀
-    }
 
     // 방문 순서 변경
     public void updateVisitOrder(Integer visitOrder) {
@@ -81,27 +66,5 @@ public class ScheduleItem {
     // 메모 업데이트
     public void updateMemo(String memo) {
         this.userMemo = memo;
-    }
-
-    // 방문 완료 처리
-    public void markAsVisited(Float rating, String memo) {
-        this.status = VisitStatus.VISITED;
-        this.visitedAt = LocalDateTime.now();
-        this.userRating = rating;
-        if (memo != null) {
-            this.userMemo = memo;
-        }
-    }
-
-    // 건너뛰기 처리
-    public void markAsSkipped() {
-        this.status = VisitStatus.SKIPPED;
-    }
-
-    // 계획 상태로 되돌리기
-    public void resetToPlanned() {
-        this.status = VisitStatus.PLANNED;
-        this.visitedAt = null;
-        this.userRating = null;
     }
 }

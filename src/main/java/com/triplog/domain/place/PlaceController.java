@@ -16,7 +16,7 @@ import java.util.Map;
  */
 @Slf4j
 @RestController
-@RequestMapping("/api/places")
+@RequestMapping("/api/place")
 @RequiredArgsConstructor
 public class PlaceController {
 
@@ -24,7 +24,7 @@ public class PlaceController {
 
     /**
      * 장소 검색 (Kakao Local API - 키워드)
-     * GET /api/places/search?keyword=강남역 카페&x=127.0276&y=37.4979
+     * GET /api/place/search?keyword=강남역 카페&x=127.0276&y=37.4979
      *
      * @param keyword 검색 키워드 (필수)
      * @param x 중심 경도 (선택)
@@ -59,7 +59,7 @@ public class PlaceController {
 
     /**
      * 장소 검색 (Kakao Local API - 카테고리)
-     * GET /api/places/search/category?category=FD6&x=127.0276&y=37.4979
+     * GET /api/place/search/category?category=FD6&x=127.0276&y=37.4979
      *
      * 카테고리 코드:
      * - FD6: 음식점
@@ -101,7 +101,7 @@ public class PlaceController {
 
     /**
      * 카테고리 코드 목록 조회
-     * GET /api/places/categories
+     * GET /api/place/categories
      */
     @GetMapping("/categories")
     public ResponseEntity<Map<String, Object>> getCategories() {
@@ -126,7 +126,7 @@ public class PlaceController {
 
     /**
      * 장소 상세 조회
-     * GET /api/places/{placeId}
+     * GET /api/place/{placeId}
      */
     @GetMapping("/{placeId}")
     public ResponseEntity<PlaceDetailResponseDto> getPlace(

@@ -13,6 +13,8 @@ public interface WishlistItemRepository extends JpaRepository<WishlistItem, Long
 
     List<WishlistItem> findByTripAndIsScheduled(Trip trip, Boolean isScheduled);
 
+    List<WishlistItem> findByTripAndIsSelectedForToday(Trip trip, Boolean isSelectedForToday);
+
     Optional<WishlistItem> findByTripAndPlace(Trip trip, Place place);
 
     boolean existsByTripAndPlace(Trip trip, Place place);

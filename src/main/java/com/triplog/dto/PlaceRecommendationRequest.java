@@ -1,5 +1,6 @@
 package com.triplog.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
@@ -10,11 +11,23 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
+@Schema(description = "AI 장소 추천 요청")
 public class PlaceRecommendationRequest {
-    @NotBlank(message = "여행 지역을 입력해주세요")
-    private String location;  // 지역/도시 (예: "제주도", "강릉")
 
+    @Schema(
+        description = "여행 지역 또는 도시",
+        example = "부산",
+        required = true
+    )
+    @NotBlank(message = "여행 지역을 입력해주세요")
+    private String location;
+
+    @Schema(
+        description = "추천 받을 장소 개수 (최소 1개, 최대 3개)",
+        example = "3",
+        defaultValue = "3"
+    )
     @Positive(message = "추천 개수는 1 이상이어야 합니다")
-    @Max(value = 10, message = "추천 개수는 최대 10개까지 가능합니다")
-    private Integer count = 3;  // 추천 받을 장소 개수 (기본 3개)
+    @Max(value = 3, message = "추천 개수는 최대 3개까지 가능합니다")
+    private Integer count = 3;
 }

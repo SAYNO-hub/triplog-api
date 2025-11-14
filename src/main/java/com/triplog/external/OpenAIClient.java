@@ -23,9 +23,9 @@ public class OpenAIClient {
     private static final String OPENAI_API_URL = "https://api.openai.com/v1/chat/completions";
 
     /**
-     * 스트리밍 방식으로 OpenAI API 호출
+     * 스트리밍 방식으로 OpenAI API 호출 (대화 히스토리 지원)
      */
-    public void streamChatCompletion(String systemPrompt, String userPrompt,
+    public void streamChatCompletion(List<Map<String, String>> messages,
                                      Consumer<String> onChunk,
                                      Consumer<String> onComplete) {
 
@@ -36,11 +36,8 @@ public class OpenAIClient {
             .build();
 
         Map<String, Object> requestBody = Map.of(
-            "model", "gpt-4",
-            "messages", List.of(
-                Map.of("role", "system", "content", systemPrompt),
-                Map.of("role", "user", "content", userPrompt)
-            ),
+            "model", "gpt-3.5-turbo",  // gpt-4 대신 gpt-3.5-turbo (빠르고 저렴)
+            "messages", messages,
             "stream", true,
             "temperature", 0.7
         );
