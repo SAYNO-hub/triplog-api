@@ -1,5 +1,6 @@
-package com.triplog.domain.email;
+package com.triplog.domain.email.repository;
 
+import com.triplog.domain.email.model.EmailToken;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

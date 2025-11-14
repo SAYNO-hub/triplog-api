@@ -1,4 +1,4 @@
-package com.triplog.domain.auth;
+package com.triplog.domain.auth.model;
 
 public enum AuthProvider {
     LOCAL,

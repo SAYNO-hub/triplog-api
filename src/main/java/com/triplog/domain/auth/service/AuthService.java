@@ -1,9 +1,10 @@
-package com.triplog.domain.auth;
+package com.triplog.domain.auth.service;
 
 import com.triplog.common.JweProvider;
-import com.triplog.domain.email.MagicLinkService;
-import com.triplog.domain.user.User;
-import com.triplog.domain.user.UserRepository;
+import com.triplog.domain.auth.model.AuthProvider;
+import com.triplog.domain.email.service.MagicLinkService;
+import com.triplog.domain.user.model.User;
+import com.triplog.domain.user.repository.UserRepository;
 import com.triplog.dto.auth.*;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;

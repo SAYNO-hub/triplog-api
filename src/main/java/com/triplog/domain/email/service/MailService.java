@@ -1,4 +1,4 @@
-package com.triplog.domain.email;
+package com.triplog.domain.email.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;

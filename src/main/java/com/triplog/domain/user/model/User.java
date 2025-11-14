@@ -1,6 +1,6 @@
-package com.triplog.domain.user;
+package com.triplog.domain.user.model;
 
-import com.triplog.domain.auth.AuthProvider;
+import com.triplog.domain.auth.model.AuthProvider;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
