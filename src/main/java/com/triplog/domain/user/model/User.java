@@ -55,6 +55,8 @@ public class User {
     @Column(nullable = false)
     private boolean emailVerified = false;  // 기본 false
 
+    private LocalDateTime deletedAt;
+
     // === 생성자 & 팩토리 메서드 ===
     private User(String email, String password, String nickname, AuthProvider provider) {
         this.email = email;
@@ -82,6 +84,14 @@ public class User {
 
     public void markEmailVerified() {
         this.emailVerified = true;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    public void softDelete() {
+        this.deletedAt = LocalDateTime.now();
     }
 
     public boolean isEmailVerified() {

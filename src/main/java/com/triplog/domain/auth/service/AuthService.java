@@ -19,8 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AuthService {
 
-    private static final String DEFAULT_FRONTEND_BASE_URL = "http://localhost:3000";
-
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JweProvider jweProvider;
@@ -61,7 +59,8 @@ public class AuthService {
         String token = createAccessToken(user);
         writeAuthCookie(httpResponse, token);
 
-        return LoginResponseDto.from(user);    }
+        return LoginResponseDto.from(user);
+    }
 
     // =====================================================
     // 로그인 테스트 (쿠키 X, 바디로만 토큰 확인)
@@ -81,20 +80,21 @@ public class AuthService {
     // =====================================================
 
     public void logout(HttpServletResponse httpResponse) {
-        Cookie cookie = new Cookie("access_token", null);
-        cookie.setPath("/");
-        cookie.setMaxAge(0);
-        httpResponse.addCookie(cookie);
+        clearAuthCookie(httpResponse);
     }
 
     // =====================================================
     // 내부 공통 메서드
     // =====================================================
 
-    /** 이메일 + 비밀번호 + 이메일 인증 여부까지 공통 검증 */
+    /** 이메일 + 비밀번호 + 이메일 인증 여부 + 탈퇴 여부까지 공통 검증 */
     private User authenticateUser(LoginRequestDto request) {
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new IllegalArgumentException("EMAIL_NOT_FOUND"));
+
+        if (user.isDeleted()) {
+            throw new IllegalStateException("ACCOUNT_DELETED");
+        }
 
         if (user.getPassword() == null ||
                 !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
@@ -126,6 +126,16 @@ public class AuthService {
         cookie.setSecure(true);
         cookie.setPath("/");
         cookie.setMaxAge(60 * 60);
+        cookie.setAttribute("SameSite", "None");
+        response.addCookie(cookie);
+    }
+
+    private void clearAuthCookie(HttpServletResponse response) {
+        Cookie cookie = new Cookie("access_token", null);
+        cookie.setHttpOnly(true);      // 로그인 때와 동일하게 옵션 맞춰주면 더 안전
+        cookie.setSecure(true);
+        cookie.setPath("/");
+        cookie.setMaxAge(0);           // 즉시 만료
         cookie.setAttribute("SameSite", "None");
         response.addCookie(cookie);
     }
