@@ -62,7 +62,7 @@ public class AuthService {
         try {
             String token = jweProvider.createToken(
                     user.getEmail(),
-                    user.getProvider()   // enum -> String ("LOCAL")
+                    user.getProvider()
             );
 
             Cookie cookie = new Cookie("access_token", token);
