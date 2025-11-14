@@ -179,6 +179,6 @@ public class PasswordResetController {
         String host = req.getHeader("X-Frontend-Base-Url");
         return (host != null && !host.isBlank())
                 ? host
-                : DEFAULT_FRONTEND_BASE_URL; // Next.js 기본 로컬
+                : DEFAULT_FRONTEND_BASE_URL;
     }
 }
