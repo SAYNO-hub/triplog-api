@@ -62,8 +62,8 @@ public class PasswordResetController {
             )
         }
     )
-    @PostMapping("request")
-    public ResponseEntity<Void> requestReset(
+    @PostMapping("/request")
+    public ResponseEntity<Void> requestPasswordReset(
             @Valid @RequestBody PasswordResetRequestDto request,
             HttpServletRequest httpRequest
     ) {
@@ -111,12 +111,12 @@ public class PasswordResetController {
             )
         }
     )
-    @GetMapping("/verify")
-    public ResponseEntity<?> verify(
+    @GetMapping("/verify-token")
+    public ResponseEntity<Map<String, Boolean>> verifyPasswordResetToken(
             @RequestParam("token") String token
     ) {
         boolean valid = magicLinkService.verifyToken(token);
-        return ResponseEntity.ok().body(Map.of("valid", valid));
+        return ResponseEntity.ok(Map.of("valid", valid));
     }
 
     // =====================================================================
@@ -136,7 +136,7 @@ public class PasswordResetController {
             content = @Content(
                 schema = @Schema(implementation = PasswordResetConfirmDto.class),
                 examples = @ExampleObject(
-                    name = "Password Reset Confirm Example",
+                    name = "Password Reset Complete Example",
                     value = """
                             {
                               "token": "a93f84bd9f3b41e8b27a1b6c830f5a92",
@@ -164,11 +164,11 @@ public class PasswordResetController {
             )
         }
     )
-    @PostMapping("/confirm")
-    public ResponseEntity<?> confirmReset(
+    @PostMapping("/complete")
+    public ResponseEntity<Map<String, String>> completePasswordReset(
             @Valid @RequestBody PasswordResetConfirmDto request
     ) {
-        magicLinkService.resetPassword(request);
+        magicLinkService.completePasswordReset(request);
         return ResponseEntity.ok(Map.of("message", "비밀번호가 변경되었습니다."));
     }
 
