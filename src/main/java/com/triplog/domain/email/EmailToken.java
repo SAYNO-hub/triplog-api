@@ -6,16 +6,20 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 
+import static jakarta.persistence.GenerationType.IDENTITY;
 import static lombok.AccessLevel.PROTECTED;
 
 @Getter
-@NoArgsConstructor(access = PROTECTED) // JPA용 기본 생성자
+@NoArgsConstructor(access = PROTECTED)
 @Entity
-@Table(name = "email_tokens", indexes = {
-        @Index(columnList = "token", unique = true),
-        @Index(columnList = "email"),
-        @Index(columnList = "purpose")
-})
+@Table(
+        name = "email_tokens",
+        indexes = {
+                @Index(columnList = "token", unique = true),
+                @Index(columnList = "email"),
+                @Index(columnList = "purpose")
+        }
+)
 public class EmailToken {
 
     public enum Purpose {
@@ -25,10 +29,10 @@ public class EmailToken {
     }
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false, length = 100)
     private String email;
 
     @Column(nullable = false, unique = true, length = 128)
@@ -45,32 +49,27 @@ public class EmailToken {
     private boolean used = false;
 
     @Column(nullable = false)
-    private LocalDateTime createdAt;
+    private LocalDateTime createdAt = LocalDateTime.now();
 
-    // 실제로 값 채울 때 쓰는 private 생성자
-    private EmailToken(String email,
-                       String token,
-                       Purpose purpose,
-                       LocalDateTime expiresAt) {
+    // === 생성자 & 팩토리 메서드 ===
+    private EmailToken(String email, String token, Purpose purpose, LocalDateTime expiresAt) {
         this.email = email;
         this.token = token;
         this.purpose = purpose;
         this.expiresAt = expiresAt;
-        this.createdAt = LocalDateTime.now();
-        this.used = false;
     }
 
-    // === 팩토리 메서드 ===
-    public static EmailToken create(String email,
-                                    String token,
-                                    Purpose purpose,
-                                    LocalDateTime expiresAt) {
+    public static EmailToken create(String email, String token, Purpose purpose, LocalDateTime expiresAt) {
         return new EmailToken(email, token, purpose, expiresAt);
     }
 
     // === 도메인 로직 ===
     public boolean isExpired() {
         return LocalDateTime.now().isAfter(expiresAt);
+    }
+
+    public boolean isUsable() {
+        return !used && !isExpired();
     }
 
     public void markUsed() {

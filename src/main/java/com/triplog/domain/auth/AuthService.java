@@ -35,7 +35,6 @@ public class AuthService {
         }
 
         String encodedPassword = passwordEncoder.encode(request.getPassword());
-
         User user = User.createLocalUser(
                 request.getEmail(),
                 encodedPassword,
@@ -43,15 +42,10 @@ public class AuthService {
         );
         userRepository.save(user);
 
-        String frontendBaseUrl = resolveBaseUrl(httpRequest);
-        magicLinkService.sendSignupVerifyLink(user.getEmail(), frontendBaseUrl);
+        String baseUrl = resolveBaseUrl(httpRequest);
+        magicLinkService.sendSignupVerifyLink(user.getEmail(), baseUrl);
 
-        return new SignupResponseDto(
-                user.getId(),
-                user.getEmail(),
-                user.getNickname(),
-                user.getProvider()
-        );
+        return SignupResponseDto.from(user);
     }
 
     // =====================================================
@@ -62,18 +56,9 @@ public class AuthService {
     public LoginResponseDto login(LoginRequestDto request, HttpServletResponse httpResponse) {
         User user = authenticateUser(request);
         String token = createAccessToken(user);
+        writeAuthCookie(httpResponse, token);
 
-        // 쿠키 세팅
-        Cookie cookie = new Cookie("access_token", token);
-        cookie.setHttpOnly(true);      // JS 접근 불가
-        cookie.setSecure(true);        // HTTPS에서만 전송
-        cookie.setPath("/");           // 전체 경로
-        cookie.setMaxAge(60 * 60);     // 1시간
-        cookie.setAttribute("SameSite", "None");
-        httpResponse.addCookie(cookie);
-
-        return buildLoginResponse(user);
-    }
+        return LoginResponseDto.from(user);    }
 
     // =====================================================
     // 로그인 테스트 (쿠키 X, 바디로만 토큰 확인)
@@ -83,7 +68,7 @@ public class AuthService {
     public LoginTestResponseDto loginForTest(LoginRequestDto request) {
         User user = authenticateUser(request);
         String token = createAccessToken(user);
-        LoginResponseDto userInfo = buildLoginResponse(user);
+        LoginResponseDto userInfo = LoginResponseDto.from(user);
 
         return new LoginTestResponseDto(token, userInfo);
     }
@@ -132,14 +117,14 @@ public class AuthService {
         }
     }
 
-    /** 클라이언트에 내려줄 로그인 응답 DTO 구성 */
-    private LoginResponseDto buildLoginResponse(User user) {
-        return new LoginResponseDto(
-                user.getId(),
-                user.getEmail(),
-                user.getNickname(),
-                user.getProvider()
-        );
+    private void writeAuthCookie(HttpServletResponse response, String token) {
+        Cookie cookie = new Cookie("access_token", token);
+        cookie.setHttpOnly(true);
+        cookie.setSecure(true);
+        cookie.setPath("/");
+        cookie.setMaxAge(60 * 60);
+        cookie.setAttribute("SameSite", "None");
+        response.addCookie(cookie);
     }
 
     // todo: 후에 리팩토링으로 한 파일로 합칠 예정

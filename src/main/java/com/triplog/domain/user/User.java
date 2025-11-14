@@ -13,32 +13,35 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
+import static jakarta.persistence.GenerationType.IDENTITY;
+import static lombok.AccessLevel.PROTECTED;
+
 @Entity
 @Table(name = "users", uniqueConstraints = {
     @UniqueConstraint(columnNames = {"provider", "email"})
 })
 @EntityListeners(AuditingEntityListener.class)
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor(access = PROTECTED)
 @AllArgsConstructor
 @Builder
 public class User {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @GeneratedValue(strategy = IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 255)
+    @Column(nullable = false, length = 100)
     private String email;
 
-    @Column(nullable = true, length = 255)
-    private String password;
+    @Column(length = 255)
+    private String password; // 소셜 로그인은 null 가능
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AuthProvider provider;
 
-    @Column(nullable = true, length = 20)
+    @Column(length = 50)
     private String nickname;
 
     @CreationTimestamp
@@ -52,14 +55,20 @@ public class User {
     @Column(nullable = false)
     private boolean emailVerified = false;  // 기본 false
 
-    // === 생성 정적 팩토리 ===
+    // === 생성자 & 팩토리 메서드 ===
+    private User(String email, String password, String nickname, AuthProvider provider) {
+        this.email = email;
+        this.password = password;
+        this.nickname = nickname;
+        this.provider = provider;
+    }
+
     public static User createLocalUser(String email, String encodedPassword, String nickname) {
-        User user = new User();
-        user.email = email;
-        user.password = encodedPassword;   // 이미 인코딩된 비밀번호만 받음
-        user.nickname = nickname;
-        user.provider = AuthProvider.LOCAL;
-        return user;
+        return new User(email, encodedPassword, nickname, AuthProvider.LOCAL);
+    }
+
+    public static User createSocialUser(String email, String nickname, AuthProvider provider) {
+        return new User(email, null, nickname, provider);
     }
 
     // === 도메인 메서드 ===
