@@ -25,7 +25,7 @@ public class AuthService {
     @Transactional
     public SignupResponseDto signup(SignupRequestDto req, HttpServletRequest httpReq) {
         if (userRepository.existsByEmailAndProvider(req.getEmail(), req.getProvider())) {
-            throw new IllegalArgumentException("이미 존재하는 이메일입니다.");
+            throw new IllegalArgumentException("EMAIL_ALREADY_EXISTS");
         }
 
         String encoded = passwordEncoder.encode(req.getPassword());
@@ -49,14 +49,14 @@ public class AuthService {
     @Transactional
     public LoginResponseDto login(LoginRequestDto req, HttpServletResponse response) {
         User user = userRepository.findByEmail(req.getEmail())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 이메일입니다."));
+                .orElseThrow(() -> new IllegalArgumentException("EMAIL_NOT_FOUND"));
 
         if (user.getPassword() == null || !passwordEncoder.matches(req.getPassword(), user.getPassword())) {
-            throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
+            throw new IllegalArgumentException("INVALID_PASSWORD");
         }
 
         if (!user.isEmailVerified()) {
-            throw new IllegalStateException("EMAIL_NOT_VERIFIED"); // todo 텍스트로 변경
+            throw new IllegalStateException("EMAIL_NOT_VERIFIED");
         }
 
         try {
@@ -80,7 +80,7 @@ public class AuthService {
                     user.getProvider()
             );
         } catch (Exception e) {
-            throw new RuntimeException("토큰 생성 실패: " + e.getMessage(), e);
+            throw new RuntimeException("TOKEN_GENERATION_FAILED: " + e.getMessage(), e);
         }
     }
 
@@ -91,11 +91,11 @@ public class AuthService {
     @Transactional
     public LoginTestResponseDto loginForTest(LoginRequestDto req) {
         User user = userRepository.findByEmail(req.getEmail())
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 이메일입니다."));
+                .orElseThrow(() -> new IllegalArgumentException("EMAIL_NOT_FOUND"));
 
         if (user.getPassword() == null ||
                 !passwordEncoder.matches(req.getPassword(), user.getPassword())) {
-            throw new IllegalArgumentException("비밀번호가 일치하지 않습니다.");
+            throw new IllegalArgumentException("INVALID_PASSWORD");
         }
 
         if (!user.isEmailVerified()) {
@@ -117,7 +117,7 @@ public class AuthService {
 
             return new LoginTestResponseDto(token, loginResponse);
         } catch (Exception e) {
-            throw new RuntimeException("토큰 생성 실패: " + e.getMessage(), e);
+            throw new RuntimeException("TOKEN_GENERATION_FAILED: " + e.getMessage(), e);
         }
     }
 

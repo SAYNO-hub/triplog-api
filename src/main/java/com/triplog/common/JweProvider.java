@@ -49,7 +49,7 @@ public class JweProvider {
 
         JWTClaimsSet claims = jwt.getJWTClaimsSet();
         if (claims.getExpirationTime().before(new Date())) {
-            throw new RuntimeException("만료된 토큰입니다.");
+            throw new RuntimeException("TOKEN_EXPIRED");
         }
         return claims;
     }
