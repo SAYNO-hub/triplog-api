@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/user/me")
+@RequestMapping("/api/users/me")
 @RequiredArgsConstructor
 @Tag(name = "User Account", description = "로그인 사용자 계정 관련 API (닉네임 변경 / 비밀번호 변경 / 회원 탈퇴 등)")
 public class UserAccountController {
@@ -41,7 +41,7 @@ public class UserAccountController {
             )
         }
     )
-    @PostMapping("/password/request")
+    @PostMapping("/password-change/request")
     public ResponseEntity<Void> requestPasswordChange(
             Authentication auth,
             HttpServletRequest httpRequest
@@ -56,8 +56,8 @@ public class UserAccountController {
      * 개발 단계용: 프론트엔드 베이스 URL 결정
      * - 실제 배포 환경에서는 게이트웨이/프록시나 설정 파일에서 주입받도록 교체 예정
      */
-    private String resolveBaseUrl(HttpServletRequest req) {
-        String host = req.getHeader("X-Frontend-Base-Url");
+    private String resolveBaseUrl(HttpServletRequest request) {
+        String host = request.getHeader("X-Frontend-Base-Url");
         return (host != null && !host.isBlank())
                 ? host
                 : DEFAULT_FRONTEND_BASE_URL;

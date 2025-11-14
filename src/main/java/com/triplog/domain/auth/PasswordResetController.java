@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
+@RequestMapping("/api/auth/password-reset")
 @RequiredArgsConstructor
 @Tag(name = "Password Reset", description = "비밀번호 재설정(비로그인 사용자) API")
 public class PasswordResetController {
@@ -61,13 +62,13 @@ public class PasswordResetController {
             )
         }
     )
-    @PostMapping("/api/auth/password/request")
+    @PostMapping("request")
     public ResponseEntity<Void> requestReset(
-            @Valid @RequestBody PasswordResetRequestDto passwordResetRequest,
+            @Valid @RequestBody PasswordResetRequestDto request,
             HttpServletRequest httpRequest
     ) {
         String baseUrl = resolveBaseUrl(httpRequest);
-        magicLinkService.sendPasswordResetLink(passwordResetRequest, baseUrl);
+        magicLinkService.sendPasswordResetLink(request, baseUrl);
         return ResponseEntity.accepted().build();
     }
 
@@ -110,7 +111,7 @@ public class PasswordResetController {
             )
         }
     )
-    @GetMapping("/api/auth/password/verify")
+    @GetMapping("/verify")
     public ResponseEntity<?> verify(
             @RequestParam("token") String token
     ) {
@@ -163,11 +164,11 @@ public class PasswordResetController {
             )
         }
     )
-    @PostMapping("/api/auth/password/reset")
-    public ResponseEntity<?> reset(
-            @Valid @RequestBody PasswordResetConfirmDto passwordResetConfirm
+    @PostMapping("/confirm")
+    public ResponseEntity<?> confirmReset(
+            @Valid @RequestBody PasswordResetConfirmDto request
     ) {
-        magicLinkService.resetPassword(passwordResetConfirm);
+        magicLinkService.resetPassword(request);
         return ResponseEntity.ok(Map.of("message", "비밀번호가 변경되었습니다."));
     }
 
@@ -175,8 +176,8 @@ public class PasswordResetController {
      * 개발 단계용: 프론트엔드 베이스 URL 결정
      * - 실제 배포 환경에서는 게이트웨이/프록시나 설정 파일에서 주입받도록 교체 예정
      */
-    private String resolveBaseUrl(HttpServletRequest req) {
-        String host = req.getHeader("X-Frontend-Base-Url");
+    private String resolveBaseUrl(HttpServletRequest request) {
+        String host = request.getHeader("X-Frontend-Base-Url");
         return (host != null && !host.isBlank())
                 ? host
                 : DEFAULT_FRONTEND_BASE_URL;
