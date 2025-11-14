@@ -27,13 +27,15 @@ public class AuthService {
 
     @Transactional
     public SignupResponseDto signup(SignupRequestDto req, HttpServletRequest httpReq) {
-        if (userRepository.existsByEmailAndProvider(req.getEmail(), "local")) {
+        if (userRepository.existsByEmailAndProvider(req.getEmail(), req.getProvider())) {
             throw new IllegalArgumentException("이미 존재하는 이메일입니다.");
         }
 
-        User user = new User(req.getEmail(), req.getPassword(), "local");
-        user.updateNickname(req.getNickname());
-        user.encodePassword(passwordEncoder);
+        String encoded = passwordEncoder.encode(req.getPassword());
+        User user = User.createLocalUser(
+                req.getEmail(),
+                encoded,
+                req.getNickname());
         userRepository.save(user);
 
         String base = resolveBaseUrl(httpReq);
@@ -47,12 +49,6 @@ public class AuthService {
         );
     }
 
-    // todo: 후에 리팩토링으로 한 파일로 합칠 예정
-    private String resolveBaseUrl(HttpServletRequest req) {
-        String host = req.getHeader("X-Frontend-Base-Url");
-        return (host != null && !host.isBlank()) ? host : "http://localhost:3000";
-    }
-
     @Transactional
     public LoginResponseDto login(LoginRequestDto req, HttpServletResponse response) {
         User user = userRepository.findByEmail(req.getEmail())
@@ -63,11 +59,14 @@ public class AuthService {
         }
 
         if (!user.isEmailVerified()) {
-            throw new IllegalStateException("EMAIL_NOT_VERIFIED");
+            throw new IllegalStateException("EMAIL_NOT_VERIFIED"); // todo 텍스트로 변경
         }
 
         try {
-            String token = jweProvider.createToken(user.getEmail(), user.getProvider());
+            String token = jweProvider.createToken(
+                    user.getEmail(),
+                    user.getProvider()   // enum -> String ("LOCAL")
+            );
 
             Cookie cookie = new Cookie("access_token", token);
             cookie.setHttpOnly(true);      // JS 접근 불가
@@ -78,8 +77,6 @@ public class AuthService {
             response.addCookie(cookie);
 
             return new LoginResponseDto(
-                    token,
-                    "Bearer",
                     user.getId(),
                     user.getEmail(),
                     user.getNickname(),
@@ -95,5 +92,11 @@ public class AuthService {
         cookie.setPath("/");
         cookie.setMaxAge(0);
         response.addCookie(cookie);
+    }
+
+    // todo: 후에 리팩토링으로 한 파일로 합칠 예정
+    private String resolveBaseUrl(HttpServletRequest req) {
+        String host = req.getHeader("X-Frontend-Base-Url");
+        return (host != null && !host.isBlank()) ? host : "http://localhost:3000";
     }
 }
