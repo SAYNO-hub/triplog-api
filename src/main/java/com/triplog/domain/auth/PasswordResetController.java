@@ -15,10 +15,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequiredArgsConstructor
 @Tag(name = "Password Reset", description = "비밀번호 재설정(비로그인 사용자) API")
 public class PasswordResetController {
+
+    private static final String DEFAULT_FRONTEND_BASE_URL = "http://localhost:3000";
 
     private final MagicLinkService magicLinkService;
 
@@ -59,11 +63,11 @@ public class PasswordResetController {
     )
     @PostMapping("/api/auth/password/request")
     public ResponseEntity<Void> requestReset(
-            @Valid @RequestBody PasswordResetRequestDto req,
-            HttpServletRequest httpReq
+            @Valid @RequestBody PasswordResetRequestDto passwordResetRequest,
+            HttpServletRequest httpRequest
     ) {
-        String base = resolveBaseUrl(httpReq);
-        magicLinkService.sendPasswordResetLink(req, base);
+        String baseUrl = resolveBaseUrl(httpRequest);
+        magicLinkService.sendPasswordResetLink(passwordResetRequest, baseUrl);
         return ResponseEntity.accepted().build();
     }
 
@@ -107,9 +111,11 @@ public class PasswordResetController {
         }
     )
     @GetMapping("/api/auth/password/verify")
-    public ResponseEntity<?> verify(@RequestParam("token") String token) {
-        boolean ok = magicLinkService.verifyToken(token);
-        return ResponseEntity.ok().body(java.util.Map.of("valid", ok));
+    public ResponseEntity<?> verify(
+            @RequestParam("token") String token
+    ) {
+        boolean valid = magicLinkService.verifyToken(token);
+        return ResponseEntity.ok().body(Map.of("valid", valid));
     }
 
     // =====================================================================
@@ -159,10 +165,10 @@ public class PasswordResetController {
     )
     @PostMapping("/api/auth/password/reset")
     public ResponseEntity<?> reset(
-            @Valid @RequestBody PasswordResetConfirmDto req
+            @Valid @RequestBody PasswordResetConfirmDto passwordResetConfirm
     ) {
-        magicLinkService.resetPassword(req);
-        return ResponseEntity.ok(java.util.Map.of("message", "비밀번호가 변경되었습니다."));
+        magicLinkService.resetPassword(passwordResetConfirm);
+        return ResponseEntity.ok(Map.of("message", "비밀번호가 변경되었습니다."));
     }
 
     /**
@@ -173,6 +179,6 @@ public class PasswordResetController {
         String host = req.getHeader("X-Frontend-Base-Url");
         return (host != null && !host.isBlank())
                 ? host
-                : "http://localhost:3000"; // Next.js 기본 로컬
+                : DEFAULT_FRONTEND_BASE_URL; // Next.js 기본 로컬
     }
 }

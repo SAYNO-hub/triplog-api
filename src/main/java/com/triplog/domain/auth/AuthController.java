@@ -28,6 +28,8 @@ import java.util.Map;
 @Tag(name = "Auth", description = "회원가입 · 로그인 · 이메일 인증 API")
 public class AuthController {
 
+    private static final String DEFAULT_FRONTEND_BASE_URL = "http://localhost:3000";
+
     private final AuthService authService;
     private final UserRepository userRepository;
     private final MagicLinkService magicLinkService;
@@ -85,11 +87,11 @@ public class AuthController {
     )
     @PostMapping("/signup")
     public ResponseEntity<SignupResponseDto> signup(
-            @Valid @RequestBody SignupRequestDto request,
-            HttpServletRequest httpReq
+            @Valid @RequestBody SignupRequestDto signupRequest,
+            HttpServletRequest httpRequest
     ) {
-        SignupResponseDto body = authService.signup(request, httpReq);
-        return ResponseEntity.status(HttpStatus.CREATED).body(body);
+        SignupResponseDto signupResponse = authService.signup(signupRequest, httpRequest);
+        return ResponseEntity.status(HttpStatus.CREATED).body(signupResponse);
     }
 
     // =====================================================================
@@ -127,13 +129,13 @@ public class AuthController {
     )
     @PostMapping("/email/resend")
     public ResponseEntity<Void> resendVerifyLink(
-            @RequestBody EmailOnlyDto req,
-            HttpServletRequest httpReq
+            @RequestBody EmailOnlyDto request,
+            HttpServletRequest httpRequest
     ) {
-        userRepository.findByEmail(req.getEmail()).ifPresent(u -> {
+        userRepository.findByEmail(request.getEmail()).ifPresent(u -> {
             if (!u.isEmailVerified()) {
-                String base = resolveBaseUrl(httpReq);
-                magicLinkService.sendSignupVerifyLink(u.getEmail(), base);
+                String baseUrl = resolveBaseUrl(httpRequest);
+                magicLinkService.sendSignupVerifyLink(u.getEmail(), baseUrl);
             }
         });
         return ResponseEntity.accepted().build();
@@ -183,8 +185,10 @@ public class AuthController {
         }
     )
     @PostMapping("/email/verify")
-    public ResponseEntity<Map<String, Object>> confirmSignupByToken(@RequestBody TokenOnlyDto req) {
-        magicLinkService.verifySignupTokenAndMarkUser(req.getToken());
+    public ResponseEntity<Map<String, Object>> confirmSignupByToken(
+            @RequestBody TokenOnlyDto request
+    ) {
+        magicLinkService.verifySignupTokenAndMarkUser(request.getToken());
         return ResponseEntity.ok(Map.of("message", "이메일 인증이 완료되었습니다."));
     }
 
@@ -239,11 +243,11 @@ public class AuthController {
     )
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDto> login(
-            @Valid @RequestBody LoginRequestDto request,
-            HttpServletResponse response
+            @Valid @RequestBody LoginRequestDto loginRequest,
+            HttpServletResponse httpResponse
     ) {
-        LoginResponseDto body = authService.login(request, response);
-        return ResponseEntity.ok(body); // todo 얘가 response여야 함
+        LoginResponseDto loginResponse = authService.login(loginRequest, httpResponse);
+        return ResponseEntity.ok(loginResponse);
     }
 
     // =====================================================================
@@ -264,8 +268,8 @@ public class AuthController {
         }
     )
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletResponse response) {
-        authService.logout(response); // todo 왜 Response를 받아?
+    public ResponseEntity<Void> logout(HttpServletResponse httpResponse) {
+        authService.logout(httpResponse);
         return ResponseEntity.noContent().build();
     }
 
@@ -321,18 +325,18 @@ public class AuthController {
     )
     @PostMapping("/login-test")
     public ResponseEntity<LoginTestResponseDto> loginForTesting(
-            @Valid @RequestBody LoginRequestDto request
+            @Valid @RequestBody LoginRequestDto loginRequest
     ) {
-        LoginTestResponseDto body = authService.loginForTest(request);
-        return ResponseEntity.ok(body);
+        LoginTestResponseDto loginTestResponse = authService.loginForTest(loginRequest);
+        return ResponseEntity.ok(loginTestResponse);
     }
 
     /**
      * 개발 단계용: 프론트엔드 베이스 URL 결정
      * - 실제 배포 환경에서는 게이트웨이/프록시나 설정 파일에서 주입받도록 교체 예정
      */
-    private String resolveBaseUrl(HttpServletRequest req) {
-        String host = req.getHeader("X-Frontend-Base-Url");
-        return (host != null && !host.isBlank()) ? host : "http://localhost:3000";
+    private String resolveBaseUrl(HttpServletRequest request) {
+        String host = request.getHeader("X-Frontend-Base-Url");
+        return (host != null && !host.isBlank()) ? host : DEFAULT_FRONTEND_BASE_URL;
     }
 }
