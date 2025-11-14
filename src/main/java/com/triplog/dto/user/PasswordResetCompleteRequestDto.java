@@ -2,11 +2,15 @@ package com.triplog.dto.user;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Getter
+@NoArgsConstructor
+@AllArgsConstructor
 @Schema(description = "비밀번호 재설정 확정 요청 바디")
-public class PasswordResetConfirmDto {
+public class PasswordResetCompleteRequestDto {
 
     @NotBlank
     @Schema(description = "메일에 포함된 재설정 토큰", example = "a3f8f9b2c9e84f8ab79f...")

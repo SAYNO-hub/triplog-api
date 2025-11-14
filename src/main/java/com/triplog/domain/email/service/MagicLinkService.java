@@ -1,9 +1,11 @@
-package com.triplog.domain.email;
+package com.triplog.domain.email.service;
 
-import com.triplog.domain.user.User;
-import com.triplog.domain.user.UserRepository;
-import com.triplog.dto.user.PasswordResetConfirmDto;
-import com.triplog.dto.user.PasswordResetRequestDto;
+import com.triplog.domain.email.model.EmailToken;
+import com.triplog.domain.email.repository.EmailTokenRepository;
+import com.triplog.domain.user.model.User;
+import com.triplog.domain.user.repository.UserRepository;
+import com.triplog.dto.user.PasswordResetCompleteRequestDto;
+import com.triplog.dto.user.PasswordResetLinkRequestDto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -56,9 +58,8 @@ public class MagicLinkService {
         emailTokenRepository.save(emailToken);
 
         // 프론트에서 토큰 검증 후 성공 화면(+자동로그인/리다이렉트) 구성
-        String redirectPath = "/email/verify"; // 프론트 경로 예시
-        String url = appBaseUrl + "/auth/password/verify?token="
-                + urlEncode(tokenValue) + "&redirect=" + urlEncode(redirectPath);
+        String redirectPath = "/email/verify"; // 프론트에서 보여줄 완료 페이지
+        String url = buildEmailVerificationUrl(appBaseUrl, tokenValue, redirectPath);
 
         mailService.send(
                 email,
@@ -91,7 +92,7 @@ public class MagicLinkService {
     // =====================================================================
 
     @Transactional
-    public void sendPasswordResetLink(PasswordResetRequestDto request, String appBaseUrl) {
+    public void sendPasswordResetLink(PasswordResetLinkRequestDto request, String appBaseUrl) {
         Optional<User> targetUser = userRepository.findByEmail(request.getEmail());
         if (targetUser.isEmpty()) {
             // 계정 유추 방지: 존재하지 않아도 202로 끝
@@ -117,12 +118,11 @@ public class MagicLinkService {
         );
         emailTokenRepository.save(emailToken);
 
-        String redirect = (request.getRedirect() == null || request.getRedirect().isBlank())
+        String redirectPath = (request.getRedirect() == null || request.getRedirect().isBlank())
                 ? "/password/reset"
                 : request.getRedirect();
 
-        String url = appBaseUrl + "/auth/password/verify?token="
-                + urlEncode(tokenValue) + "&redirect=" + urlEncode(redirect);
+        String url = buildPasswordResetVerifyUrl(appBaseUrl, tokenValue, redirectPath);
 
         mailService.send(
                 request.getEmail(),
@@ -140,7 +140,7 @@ public class MagicLinkService {
     }
 
     @Transactional
-    public void completePasswordReset(PasswordResetConfirmDto request) {
+    public void completePasswordReset(PasswordResetCompleteRequestDto request) {
         EmailToken emailToken = emailTokenRepository.findByToken(request.getToken())
                 .orElseThrow(() -> new IllegalArgumentException("INVALID_TOKEN"));
 
@@ -188,8 +188,7 @@ public class MagicLinkService {
 
         // 비밀번호 변경 폼 경로(프론트)
         String redirectPath = "/password/change";
-        String url = appBaseUrl + "/auth/password/verify?token="
-                + urlEncode(tokenValue) + "&redirect=" + urlEncode(redirectPath);
+        String url = buildPasswordResetVerifyUrl(appBaseUrl, tokenValue, redirectPath);
 
         mailService.send(
                 me.getEmail(),
@@ -201,6 +200,24 @@ public class MagicLinkService {
     // =====================================================================
     // 내부 유틸
     // =====================================================================
+
+    private String buildEmailVerificationUrl(String appBaseUrl,
+                                             String tokenValue,
+                                             String redirectPath) {
+        return appBaseUrl
+                + "/api/auth/email/verify"
+                + "?token=" + urlEncode(tokenValue)
+                + "&redirect=" + urlEncode(redirectPath);
+    }
+
+    private String buildPasswordResetVerifyUrl(String appBaseUrl,
+                                               String tokenValue,
+                                               String redirectPath) {
+        return appBaseUrl
+                + "/api/auth/password-reset/verify-token"
+                + "?token=" + urlEncode(tokenValue)
+                + "&redirect=" + urlEncode(redirectPath);
+    }
 
     private static String generateTokenValue() {
         return UUID.randomUUID().toString().replace("-", "");

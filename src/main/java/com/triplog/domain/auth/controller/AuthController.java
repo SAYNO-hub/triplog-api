@@ -1,8 +1,11 @@
-package com.triplog.domain.auth;
+package com.triplog.domain.auth.controller;
 
-import com.triplog.domain.email.MagicLinkService;
-import com.triplog.domain.user.UserRepository;
+import com.triplog.domain.auth.service.AuthService;
+import com.triplog.domain.email.service.MagicLinkService;
+import com.triplog.domain.user.repository.UserRepository;
 import com.triplog.dto.auth.*;
+import com.triplog.dto.email.EmailVerificationConfirmRequestDto;
+import com.triplog.dto.email.EmailVerificationResendRequestDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -109,7 +112,7 @@ public class AuthController {
         requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
             required = true,
             content = @Content(
-                schema = @Schema(implementation = EmailOnlyDto.class),
+                schema = @Schema(implementation = EmailVerificationResendRequestDto.class),
                 examples = @ExampleObject(
                     name = "Resend Email Verify Link Request",
                     value = """
@@ -129,7 +132,7 @@ public class AuthController {
     )
     @PostMapping("/email/resend")
     public ResponseEntity<Void> resendVerifyLink(
-            @RequestBody EmailOnlyDto request,
+            @RequestBody EmailVerificationResendRequestDto request,
             HttpServletRequest httpRequest
     ) {
         userRepository.findByEmail(request.getEmail()).ifPresent(u -> {
@@ -156,7 +159,7 @@ public class AuthController {
         requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
             required = true,
             content = @Content(
-                schema = @Schema(implementation = TokenOnlyDto.class),
+                schema = @Schema(implementation = EmailVerificationConfirmRequestDto.class),
                 examples = @ExampleObject(
                     name = "Email Verify Request",
                     value = """
@@ -186,7 +189,7 @@ public class AuthController {
     )
     @PostMapping("/email/verify")
     public ResponseEntity<Map<String, Object>> confirmSignupByToken(
-            @RequestBody TokenOnlyDto request
+            @RequestBody EmailVerificationConfirmRequestDto request
     ) {
         magicLinkService.verifySignupTokenAndMarkUser(request.getToken());
         return ResponseEntity.ok(Map.of("message", "이메일 인증이 완료되었습니다."));

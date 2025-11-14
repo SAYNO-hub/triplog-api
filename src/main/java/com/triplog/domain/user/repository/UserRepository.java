@@ -1,6 +1,7 @@
-package com.triplog.domain.user;
+package com.triplog.domain.user.repository;
 
-import com.triplog.domain.auth.AuthProvider;
+import com.triplog.domain.auth.model.AuthProvider;
+import com.triplog.domain.user.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

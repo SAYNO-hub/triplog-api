@@ -1,7 +1,7 @@
 package com.triplog.dto.auth;
 
-import com.triplog.domain.auth.AuthProvider;
-import com.triplog.domain.user.User;
+import com.triplog.domain.auth.model.AuthProvider;
+import com.triplog.domain.user.model.User;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Getter;

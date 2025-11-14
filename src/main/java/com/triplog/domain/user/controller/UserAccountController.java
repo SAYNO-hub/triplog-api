@@ -1,6 +1,6 @@
-package com.triplog.domain.user;
+package com.triplog.domain.user.controller;
 
-import com.triplog.domain.email.MagicLinkService;
+import com.triplog.domain.email.service.MagicLinkService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;

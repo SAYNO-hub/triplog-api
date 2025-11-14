@@ -1,6 +1,6 @@
 package com.triplog.dto.auth;
 
-import com.triplog.domain.auth.AuthProvider;
+import com.triplog.domain.auth.model.AuthProvider;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
@@ -8,11 +8,13 @@ import jakarta.persistence.Enumerated;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Getter
 @NoArgsConstructor
+@AllArgsConstructor
 @Schema(description = "회원가입 요청 바디")
 public class SignupRequestDto {
 

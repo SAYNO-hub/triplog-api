@@ -1,8 +1,8 @@
-package com.triplog.domain.auth;
+package com.triplog.domain.user.controller;
 
-import com.triplog.domain.email.MagicLinkService;
-import com.triplog.dto.user.PasswordResetConfirmDto;
-import com.triplog.dto.user.PasswordResetRequestDto;
+import com.triplog.domain.email.service.MagicLinkService;
+import com.triplog.dto.user.PasswordResetCompleteRequestDto;
+import com.triplog.dto.user.PasswordResetLinkRequestDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -42,7 +42,7 @@ public class PasswordResetController {
         requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
             required = true,
             content = @Content(
-                schema = @Schema(implementation = PasswordResetRequestDto.class),
+                schema = @Schema(implementation = PasswordResetLinkRequestDto.class),
                 examples = @ExampleObject(
                     name = "Password Reset Request Example",
                     summary = "비밀번호 재설정 요청 예시",
@@ -64,7 +64,7 @@ public class PasswordResetController {
     )
     @PostMapping("/request")
     public ResponseEntity<Void> requestPasswordReset(
-            @Valid @RequestBody PasswordResetRequestDto request,
+            @Valid @RequestBody PasswordResetLinkRequestDto request,
             HttpServletRequest httpRequest
     ) {
         String baseUrl = resolveBaseUrl(httpRequest);
@@ -134,7 +134,7 @@ public class PasswordResetController {
         requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
             required = true,
             content = @Content(
-                schema = @Schema(implementation = PasswordResetConfirmDto.class),
+                schema = @Schema(implementation = PasswordResetCompleteRequestDto.class),
                 examples = @ExampleObject(
                     name = "Password Reset Complete Example",
                     value = """
@@ -166,7 +166,7 @@ public class PasswordResetController {
     )
     @PostMapping("/complete")
     public ResponseEntity<Map<String, String>> completePasswordReset(
-            @Valid @RequestBody PasswordResetConfirmDto request
+            @Valid @RequestBody PasswordResetCompleteRequestDto request
     ) {
         magicLinkService.completePasswordReset(request);
         return ResponseEntity.ok(Map.of("message", "비밀번호가 변경되었습니다."));
