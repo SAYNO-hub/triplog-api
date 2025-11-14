@@ -3,9 +3,11 @@ package com.triplog.domain.auth.controller;
 import com.triplog.common.web.FrontendUrlResolver;
 import com.triplog.domain.auth.api.AuthApi;
 import com.triplog.domain.auth.service.AuthService;
+import com.triplog.domain.auth.service.KakaoAuthService;
 import com.triplog.domain.email.service.MagicLinkService;
 import com.triplog.domain.user.repository.UserRepository;
 import com.triplog.dto.auth.*;
+import com.triplog.dto.auth.kakao.KakaoLoginRequestDto;
 import com.triplog.dto.email.EmailVerificationConfirmRequestDto;
 import com.triplog.dto.email.EmailVerificationResendRequestDto;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +32,7 @@ public class AuthController implements AuthApi {
     private final UserRepository userRepository;
     private final MagicLinkService magicLinkService;
     private final FrontendUrlResolver frontendUrlResolver;
+    private final KakaoAuthService kakaoAuthService;
 
     @Override
     @PostMapping("/signup")
@@ -80,6 +83,16 @@ public class AuthController implements AuthApi {
     public ResponseEntity<Void> logout(HttpServletResponse httpResponse) {
         authService.logout(httpResponse);
         return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @PostMapping("/social-login/kakao")
+    public ResponseEntity<LoginResponseDto> kakaoLogin(
+            @Valid @RequestBody KakaoLoginRequestDto request,
+            HttpServletResponse httpResponse
+    ) {
+        LoginResponseDto response = kakaoAuthService.loginWithKakao(request, httpResponse);
+        return ResponseEntity.ok(response);
     }
 
     @Override

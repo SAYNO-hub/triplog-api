@@ -63,6 +63,17 @@ public class AuthService {
     }
 
     // =====================================================
+    // 소셜로그인 (카카오)
+    // =====================================================
+
+    @Transactional
+    public LoginResponseDto loginWithUser(User user, HttpServletResponse httpResponse) {
+        String token = createAccessToken(user);
+        writeAuthCookie(httpResponse, token);
+        return LoginResponseDto.from(user);
+    }
+
+    // =====================================================
     // 로그인 테스트 (쿠키 X, 바디로만 토큰 확인)
     // =====================================================
 

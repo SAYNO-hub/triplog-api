@@ -1,6 +1,7 @@
 package com.triplog.domain.auth.api;
 
 import com.triplog.dto.auth.*;
+import com.triplog.dto.auth.kakao.KakaoLoginRequestDto;
 import com.triplog.dto.email.EmailVerificationConfirmRequestDto;
 import com.triplog.dto.email.EmailVerificationResendRequestDto;
 import io.swagger.v3.oas.annotations.Operation;
@@ -239,8 +240,64 @@ public interface AuthApi {
 
     ResponseEntity<Void> logout(HttpServletResponse httpResponse);
 
+
     // =====================================================================
-    // 6. 로그인 테스트 (쿠키 없이 토큰만 확인용)
+    // 6. 카카오 소셜 로그인
+    // =====================================================================
+
+    @Operation(
+            summary = "카카오 소셜 로그인",
+            description = """
+            프론트에서 카카오 로그인 완료 후 전달받은 authorization code를 기반으로
+            카카오 액세스 토큰 및 사용자 정보를 조회하고,
+            우리 서비스의 User로 회원가입/로그인을 처리합니다.
+            
+            - 최종적으로는 로컬 로그인과 동일하게 access_token 쿠키와 사용자 정보를 반환합니다.
+            """,
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    required = true,
+                    content = @Content(
+                            schema = @Schema(implementation = KakaoLoginRequestDto.class),
+                            examples = @ExampleObject(
+                                    name = "Kakao Login Request",
+                                    value = """
+                        {
+                          "authorizationCode": "카카오에서 받은 code 값",
+                          "redirectUri": "http://localhost:3000/auth/kakao/callback"
+                        }
+                        """
+                            )
+                    )
+            ),
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "카카오 로그인 성공",
+                            content = @Content(
+                                    schema = @Schema(implementation = LoginResponseDto.class),
+                                    examples = @ExampleObject(
+                                            name = "Kakao Login Response",
+                                            value = """
+                            {
+                              "id": 1,
+                              "email": "user@gmail.com",
+                              "nickname": "구름이",
+                              "provider": "KAKAO"
+                            }
+                            """
+                                    )
+                            )
+                    )
+            }
+    )
+
+    ResponseEntity<LoginResponseDto> kakaoLogin(
+            @Valid @RequestBody KakaoLoginRequestDto request,
+            HttpServletResponse httpResponse
+    );
+
+    // =====================================================================
+    // 7. 로그인 테스트 (쿠키 없이 토큰만 확인용)
     // =====================================================================
 
     @Operation(
