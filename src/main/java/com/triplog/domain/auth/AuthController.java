@@ -87,11 +87,11 @@ public class AuthController {
     )
     @PostMapping("/signup")
     public ResponseEntity<SignupResponseDto> signup(
-            @Valid @RequestBody SignupRequestDto signupRequest,
+            @Valid @RequestBody SignupRequestDto request,
             HttpServletRequest httpRequest
     ) {
-        SignupResponseDto signupResponse = authService.signup(signupRequest, httpRequest);
-        return ResponseEntity.status(HttpStatus.CREATED).body(signupResponse);
+        SignupResponseDto response = authService.signup(request, httpRequest);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     // =====================================================================
@@ -243,11 +243,11 @@ public class AuthController {
     )
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDto> login(
-            @Valid @RequestBody LoginRequestDto loginRequest,
+            @Valid @RequestBody LoginRequestDto request,
             HttpServletResponse httpResponse
     ) {
-        LoginResponseDto loginResponse = authService.login(loginRequest, httpResponse);
-        return ResponseEntity.ok(loginResponse);
+        LoginResponseDto response = authService.login(request, httpResponse);
+        return ResponseEntity.ok(response);
     }
 
     // =====================================================================
@@ -325,10 +325,10 @@ public class AuthController {
     )
     @PostMapping("/login-test")
     public ResponseEntity<LoginTestResponseDto> loginForTesting(
-            @Valid @RequestBody LoginRequestDto loginRequest
+            @Valid @RequestBody LoginRequestDto request
     ) {
-        LoginTestResponseDto loginTestResponse = authService.loginForTest(loginRequest);
-        return ResponseEntity.ok(loginTestResponse);
+        LoginTestResponseDto response = authService.loginForTest(request);
+        return ResponseEntity.ok(response);
     }
 
     /**
@@ -337,6 +337,8 @@ public class AuthController {
      */
     private String resolveBaseUrl(HttpServletRequest request) {
         String host = request.getHeader("X-Frontend-Base-Url");
-        return (host != null && !host.isBlank()) ? host : DEFAULT_FRONTEND_BASE_URL;
+        return (host != null && !host.isBlank())
+                ? host
+                : DEFAULT_FRONTEND_BASE_URL;
     }
 }

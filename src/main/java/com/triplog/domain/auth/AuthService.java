@@ -17,13 +17,15 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final String DEFAULT_FRONTEND_BASE_URL = "http://localhost:3000";
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JweProvider jweProvider;
     private final MagicLinkService magicLinkService;
 
     @Transactional
-    public SignupResponseDto signup(SignupRequestDto req, HttpServletRequest httpReq) {
+    public SignupResponseDto signup(SignupRequestDto req, HttpServletRequest httpRequest) {
         if (userRepository.existsByEmailAndProvider(req.getEmail(), req.getProvider())) {
             throw new IllegalArgumentException("EMAIL_ALREADY_EXISTS");
         }
@@ -35,7 +37,7 @@ public class AuthService {
                 req.getNickname());
         userRepository.save(user);
 
-        String base = resolveBaseUrl(httpReq);
+        String base = resolveBaseUrl(httpRequest);
         magicLinkService.sendSignupVerifyLink(user.getEmail(), base);
 
         return new SignupResponseDto(
@@ -129,8 +131,14 @@ public class AuthService {
     }
 
     // todo: 후에 리팩토링으로 한 파일로 합칠 예정
-    private String resolveBaseUrl(HttpServletRequest req) {
-        String host = req.getHeader("X-Frontend-Base-Url");
-        return (host != null && !host.isBlank()) ? host : "http://localhost:3000";
+    /**
+     * 개발 단계용: 프론트엔드 베이스 URL 결정
+     * - 실제 배포 환경에서는 게이트웨이/프록시나 설정 파일에서 주입받도록 교체 예정
+     */
+    private String resolveBaseUrl(HttpServletRequest request) {
+        String host = request.getHeader("X-Frontend-Base-Url");
+        return (host != null && !host.isBlank())
+                ? host
+                : DEFAULT_FRONTEND_BASE_URL;
     }
 }
