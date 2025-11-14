@@ -153,7 +153,7 @@ public class AuthController {
         description = """
                 이메일에 포함된 토큰을 이용해 회원의 이메일 인증을 완료합니다.
                 
-                - 유효한 토큰이면 해당 사용자의 `emailVerified` 플래그를 true로 변경합니다.
+                - 유효한 토큰이면 해당 사용자의 `email_verified` 플래그를 true로 변경합니다.
                 - 이미 사용되었거나 만료된 토큰이면 4xx 에러가 발생합니다.
                 """,
         requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(

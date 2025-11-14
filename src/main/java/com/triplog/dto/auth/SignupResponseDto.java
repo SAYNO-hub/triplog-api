@@ -8,6 +8,7 @@ import lombok.Getter;
 
 @Getter
 @AllArgsConstructor
+@Schema(description = "회원가입 응답 바디")
 public class SignupResponseDto {
 
     @Schema(description = "사용자 PK", example = "1")
