@@ -1,6 +1,7 @@
 package com.triplog.domain.auth.service;
 
 import com.triplog.common.JweProvider;
+import com.triplog.common.web.FrontendUrlResolver;
 import com.triplog.domain.auth.model.AuthProvider;
 import com.triplog.domain.email.service.MagicLinkService;
 import com.triplog.domain.user.model.User;
@@ -24,6 +25,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JweProvider jweProvider;
     private final MagicLinkService magicLinkService;
+    private final FrontendUrlResolver frontendUrlResolver;
 
     // =====================================================
     // 회원가입
@@ -43,7 +45,7 @@ public class AuthService {
         );
         userRepository.save(user);
 
-        String baseUrl = resolveBaseUrl(httpRequest);
+        String baseUrl = frontendUrlResolver.resolve(httpRequest);
         magicLinkService.sendSignupVerifyLink(user.getEmail(), baseUrl);
 
         return SignupResponseDto.from(user);
@@ -126,17 +128,5 @@ public class AuthService {
         cookie.setMaxAge(60 * 60);
         cookie.setAttribute("SameSite", "None");
         response.addCookie(cookie);
-    }
-
-    // todo: 후에 리팩토링으로 한 파일로 합칠 예정
-    /**
-     * 개발 단계용: 프론트엔드 베이스 URL 결정
-     * - 실제 배포 환경에서는 게이트웨이/프록시나 설정 파일에서 주입받도록 교체 예정
-     */
-    private String resolveBaseUrl(HttpServletRequest request) {
-        String host = request.getHeader("X-Frontend-Base-Url");
-        return (host != null && !host.isBlank())
-                ? host
-                : DEFAULT_FRONTEND_BASE_URL;
     }
 }
