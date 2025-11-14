@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "User Account", description = "로그인 사용자 계정 관련 API (닉네임 변경 / 비밀번호 변경 / 회원 탈퇴 등)")
 public class UserAccountController {
 
+    private static final String DEFAULT_FRONTEND_BASE_URL = "http://localhost:3000";
+
     private final MagicLinkService magicLinkService;
 
     /**
@@ -42,11 +44,11 @@ public class UserAccountController {
     @PostMapping("/password/request")
     public ResponseEntity<Void> requestPasswordChange(
             Authentication auth,
-            HttpServletRequest httpReq
+            HttpServletRequest httpRequest
     ) {
         String email = (String) auth.getPrincipal(); // JwtAuthenticationFilter에서 principal을 email로 세팅했음
-        String base = resolveBaseUrl(httpReq);
-        magicLinkService.sendPasswordChangeLinkForCurrentUser(email, base);
+        String baseUrl = resolveBaseUrl(httpRequest);
+        magicLinkService.sendPasswordChangeLinkForCurrentUser(email, baseUrl);
         return ResponseEntity.accepted().build();
     }
 
@@ -58,6 +60,6 @@ public class UserAccountController {
         String host = req.getHeader("X-Frontend-Base-Url");
         return (host != null && !host.isBlank())
                 ? host
-                : "http://localhost:3000"; // 개발 기본값 (Next.js 로컬)
+                : DEFAULT_FRONTEND_BASE_URL;
     }
 }
