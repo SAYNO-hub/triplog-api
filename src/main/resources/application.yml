@@ -4,3 +4,10 @@ springdoc:
     display-request-duration: true
     operations-sorter: method
     tags-sorter: alpha
+
+oauth:
+  kakao:
+    client-id: ${KAKAO_CLIENT_ID}
+    redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:3000/auth/kakao/callback}
+    token-uri: ${KAKAO_TOKEN_URI:https://kauth.kakao.com/oauth/token}
+    user-info-uri: ${KAKAO_USERINFO_URI:https://kapi.kakao.com/v2/user/me}
