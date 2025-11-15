@@ -126,8 +126,7 @@ public class MagicLinkService {
     @Transactional(readOnly = true)
     public boolean verifyToken(String tokenValue) {
         return emailTokenRepository.findByToken(tokenValue)
-                .filter(token -> !token.isExpired())
-                .filter(token -> !token.isUsed())
+                .filter(EmailToken::isUsable)
                 .isPresent();
     }
 

@@ -2,29 +2,28 @@ package com.triplog.domain.user.model;
 
 import com.triplog.domain.auth.model.AuthProvider;
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import lombok.*;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
 import static jakarta.persistence.GenerationType.IDENTITY;
 import static lombok.AccessLevel.PROTECTED;
 
-@Entity
-@Table(name = "users", uniqueConstraints = {
-    @UniqueConstraint(columnNames = {"provider", "email"})
-})
-@EntityListeners(AuditingEntityListener.class)
 @Getter
-@NoArgsConstructor(access = PROTECTED)
-@AllArgsConstructor
 @Builder
+@AllArgsConstructor
+@NoArgsConstructor(access = PROTECTED)
+@Entity
+@Table(name = "users",
+        uniqueConstraints = {
+                @UniqueConstraint(columnNames = {"provider", "email"})
+        }
+)
 public class User {
 
     @Id
@@ -57,20 +56,27 @@ public class User {
 
     private LocalDateTime deletedAt;
 
-    // === 생성자 & 팩토리 메서드 ===
-    private User(String email, String password, String nickname, AuthProvider provider) {
-        this.email = email;
-        this.password = password;
-        this.nickname = nickname;
-        this.provider = provider;
+    // === 팩토리 메서드 ===
+    public static User createLocalUser(String email,
+                                       String encodedPassword,
+                                       String nickname) {
+        return User.builder()
+                .email(email)
+                .password(encodedPassword)
+                .nickname(nickname)
+                .provider(AuthProvider.LOCAL)
+                .build();
     }
 
-    public static User createLocalUser(String email, String encodedPassword, String nickname) {
-        return new User(email, encodedPassword, nickname, AuthProvider.LOCAL);
-    }
-
-    public static User createSocialUser(String email, String nickname, AuthProvider provider) {
-        return new User(email, null, nickname, provider);
+    public static User createSocialUser(String email,
+                                        String nickname,
+                                        AuthProvider provider) {
+        return User.builder()
+                .email(email)
+                .password(null)  // 소셜은 패스워드 없음
+                .nickname(nickname)
+                .provider(provider)
+                .build();
     }
 
     // === 도메인 메서드 ===
@@ -92,9 +98,5 @@ public class User {
 
     public void softDelete() {
         this.deletedAt = LocalDateTime.now();
-    }
-
-    public boolean isEmailVerified() {
-        return emailVerified;
     }
 }

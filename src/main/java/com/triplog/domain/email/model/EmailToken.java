@@ -1,6 +1,8 @@
 package com.triplog.domain.email.model;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -10,6 +12,8 @@ import static jakarta.persistence.GenerationType.IDENTITY;
 import static lombok.AccessLevel.PROTECTED;
 
 @Getter
+@Builder
+@AllArgsConstructor
 @NoArgsConstructor(access = PROTECTED)
 @Entity
 @Table(
@@ -51,16 +55,18 @@ public class EmailToken {
     @Column(nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
-    // === 생성자 & 팩토리 메서드 ===
-    private EmailToken(String email, String token, Purpose purpose, LocalDateTime expiresAt) {
-        this.email = email;
-        this.token = token;
-        this.purpose = purpose;
-        this.expiresAt = expiresAt;
-    }
-
-    public static EmailToken create(String email, String token, Purpose purpose, LocalDateTime expiresAt) {
-        return new EmailToken(email, token, purpose, expiresAt);
+    // === 팩토리 메서드 ===
+    public static EmailToken create(String email,
+                                    String token,
+                                    Purpose purpose,
+                                    LocalDateTime expiresAt) {
+        return EmailToken.builder()
+                .email(email)
+                .token(token)
+                .purpose(purpose)
+                .expiresAt(expiresAt)
+                .used(false)
+                .build();
     }
 
     // === 도메인 로직 ===
