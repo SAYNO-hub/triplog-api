@@ -1,4 +1,4 @@
-package com.triplog.domain.user.api;
+package com.triplog.domain.user.docs;
 
 import com.triplog.dto.user.PasswordResetCompleteRequestDto;
 import com.triplog.dto.user.PasswordResetLinkRequestDto;
@@ -8,17 +8,33 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 
-import java.util.Map;
+import java.lang.annotation.Documented;
+import java.lang.annotation.Retention;
+import java.lang.annotation.Target;
 
-@Tag(name = "Password Reset", description = "비밀번호 재설정(비로그인 사용자) API")
-public interface PasswordResetApi {
+import static java.lang.annotation.ElementType.METHOD;
+import static java.lang.annotation.ElementType.TYPE;
+import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
+public final class PasswordResetApiDocs {
+
+    private PasswordResetApiDocs() {} // 인스턴스화 방지
+
+    // =============== 공통 태그 ===============
+    @Documented
+    @Target(TYPE)
+    @Retention(RUNTIME)
+    @Tag(
+            name = "Password Reset",
+            description = "비로그인 사용자의 비밀번호 재설정 플로우 API"
+    )
+    public @interface PasswordResetTag {}
+
+    // =============== 개별 엔드포인트 ===============
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
     @Operation(
             summary = "비밀번호 재설정 링크 요청 (비로그인)",
             description = """
@@ -50,11 +66,11 @@ public interface PasswordResetApi {
                     )
             }
     )
-    ResponseEntity<Void> requestPasswordReset(
-            @Valid @RequestBody PasswordResetLinkRequestDto request,
-            HttpServletRequest httpRequest
-    );
+    public @interface RequestPasswordReset {}
 
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
     @Operation(
             summary = "비밀번호 재설정 토큰 검증",
             description = """
@@ -90,10 +106,11 @@ public interface PasswordResetApi {
                     )
             }
     )
-    ResponseEntity<Map<String, Boolean>> verifyPasswordResetToken(
-            @RequestParam("token") String token
-    );
+    public @interface VerifyToken {}
 
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
     @Operation(
             summary = "비밀번호 재설정 완료",
             description = """
@@ -135,7 +152,5 @@ public interface PasswordResetApi {
                     )
             }
     )
-    ResponseEntity<Map<String, String>> completePasswordReset(
-            @Valid @RequestBody PasswordResetCompleteRequestDto request
-    );
+    public @interface CompletePasswordReset {}
 }

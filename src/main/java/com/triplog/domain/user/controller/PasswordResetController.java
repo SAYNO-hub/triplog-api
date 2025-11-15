@@ -2,7 +2,7 @@ package com.triplog.domain.user.controller;
 
 import com.triplog.common.web.FrontendUrlResolver;
 import com.triplog.domain.email.service.MagicLinkService;
-import com.triplog.domain.user.api.PasswordResetApi;
+import com.triplog.domain.user.docs.PasswordResetApiDocs;
 import com.triplog.dto.user.PasswordResetCompleteRequestDto;
 import com.triplog.dto.user.PasswordResetLinkRequestDto;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,9 +23,10 @@ import java.util.Map;
  * - 새 비밀번호 입력 후 최종 재설정 완료
  */
 @RestController
-@RequestMapping("/api/auth/password-reset")
 @RequiredArgsConstructor
-public class PasswordResetController implements PasswordResetApi {
+@PasswordResetApiDocs.PasswordResetTag
+@RequestMapping("/api/auth/password-reset")
+public class PasswordResetController {
 
     private final MagicLinkService magicLinkService;
     private final FrontendUrlResolver frontendUrlResolver;
@@ -48,8 +49,8 @@ public class PasswordResetController implements PasswordResetApi {
      * 응답:
      * - 202 Accepted
      */
-    @Override
     @PostMapping("/request")
+    @PasswordResetApiDocs.RequestPasswordReset
     public ResponseEntity<Void> requestPasswordReset(
             @Valid @RequestBody PasswordResetLinkRequestDto request,
             HttpServletRequest httpRequest
@@ -71,8 +72,8 @@ public class PasswordResetController implements PasswordResetApi {
      * - 200 OK
      *   { "valid": true } 또는 { "valid": false }
      */
-    @Override
     @GetMapping("/verify-token")
+    @PasswordResetApiDocs.VerifyToken
     public ResponseEntity<Map<String, Boolean>> verifyPasswordResetToken(
             @RequestParam("token") String token
     ) {
@@ -98,8 +99,8 @@ public class PasswordResetController implements PasswordResetApi {
      * - 200 OK
      *   { "message": "비밀번호가 변경되었습니다." }
      */
-    @Override
     @PostMapping("/complete")
+    @PasswordResetApiDocs.CompletePasswordReset
     public ResponseEntity<Map<String, String>> completePasswordReset(
             @Valid @RequestBody PasswordResetCompleteRequestDto request
     ) {

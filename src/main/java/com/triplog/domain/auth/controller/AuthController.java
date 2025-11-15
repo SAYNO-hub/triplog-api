@@ -1,7 +1,7 @@
 package com.triplog.domain.auth.controller;
 
 import com.triplog.common.web.FrontendUrlResolver;
-import com.triplog.domain.auth.api.AuthApi;
+import com.triplog.domain.auth.docs.AuthApiDocs;
 import com.triplog.domain.auth.service.AuthService;
 import com.triplog.domain.auth.service.KakaoAuthService;
 import com.triplog.domain.email.service.MagicLinkService;
@@ -34,9 +34,10 @@ import java.util.Map;
  * - 로그인 테스트용 엔드포인트
  */
 @RestController
-@RequestMapping("/api/auth")
 @RequiredArgsConstructor
-public class AuthController implements AuthApi {
+@AuthApiDocs.AuthTag
+@RequestMapping("/api/auth")
+public class AuthController {
 
     private final AuthService authService;
     private final UserRepository userRepository;
@@ -57,7 +58,7 @@ public class AuthController implements AuthApi {
      * - 201 Created
      * - Body: SignupResponseDto (id, email, nickname, provider)
      */
-    @Override
+    @AuthApiDocs.Signup
     @PostMapping("/signup")
     public ResponseEntity<SignupResponseDto> signup(
             @Valid @RequestBody SignupRequestDto request,
@@ -83,7 +84,7 @@ public class AuthController implements AuthApi {
      * 응답:
      * - 202 Accepted (본문 없음)
      */
-    @Override
+    @AuthApiDocs.ResendVerifyLink
     @PostMapping("/email/resend")
     public ResponseEntity<Void> resendVerifyLink(
             @RequestBody EmailVerificationResendRequestDto request,
@@ -114,7 +115,7 @@ public class AuthController implements AuthApi {
      * - 200 OK
      * - Body: { "message": "이메일 인증이 완료되었습니다." }
      */
-    @Override
+    @AuthApiDocs.ConfirmSignup
     @PostMapping("/email/verify")
     public ResponseEntity<Map<String, Object>> confirmSignupByToken(
             @RequestBody EmailVerificationConfirmRequestDto request
@@ -140,7 +141,7 @@ public class AuthController implements AuthApi {
      * - Body: LoginResponseDto (사용자 기본 정보)
      * - Set-Cookie: access_token=...
      */
-    @Override
+    @AuthApiDocs.Login
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDto> login(
             @Valid @RequestBody LoginRequestDto request,
@@ -161,7 +162,7 @@ public class AuthController implements AuthApi {
      * 응답:
      * - 204 No Content
      */
-    @Override
+    @AuthApiDocs.Logout
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletResponse httpResponse) {
         authService.logout(httpResponse);
@@ -186,7 +187,7 @@ public class AuthController implements AuthApi {
      * - Body: LoginResponseDto (사용자 정보)
      * - Set-Cookie: access_token=...
      */
-    @Override
+    @AuthApiDocs.KakaoLogin
     @PostMapping("/social-login/kakao")
     public ResponseEntity<LoginResponseDto> kakaoLogin(
             @Valid @RequestBody KakaoLoginRequestDto request,
@@ -212,7 +213,7 @@ public class AuthController implements AuthApi {
      * - 200 OK
      * - Body: LoginTestResponseDto { accessToken, user(LoginResponseDto) }
      */
-    @Override
+    @AuthApiDocs.LoginTest
     @PostMapping("/login-test")
     public ResponseEntity<LoginTestResponseDto> loginForTesting(
             @Valid @RequestBody LoginRequestDto request

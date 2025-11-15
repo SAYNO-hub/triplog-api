@@ -1,16 +1,36 @@
-package com.triplog.domain.user.api;
+package com.triplog.domain.user.docs;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
+
+import java.lang.annotation.Documented;
+import java.lang.annotation.Retention;
+import java.lang.annotation.Target;
+
+import static java.lang.annotation.ElementType.METHOD;
+import static java.lang.annotation.ElementType.TYPE;
+import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
 @Tag(name = "User Account", description = "로그인 사용자 계정 관련 API (비밀번호 변경 등)")
-public interface UserAccountApi {
+public final class UserApiDocs {
 
+    private UserApiDocs() {} // 유틸 클래스 방지: 인스턴스 생성 금지
+
+    // =============== 공통 태그 ===============
+    @Documented
+    @Target(TYPE)
+    @Retention(RUNTIME)
+    @Tag(
+            name = "User Account",
+            description = "로그인 사용자 계정 관련 API (비밀번호 변경 등)"
+    )
+    public @interface UserAccountTag {}
+
+    // =============== 개별 엔드포인트 ===============
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
     @Operation(
             summary = "비밀번호 변경 확인 링크 요청 (로그인 사용자)",
             description = """
@@ -24,11 +44,11 @@ public interface UserAccountApi {
                     description = "요청 정상 처리 (메일 발송 여부와 관계 없이 동일 응답)"
             )
     )
-    ResponseEntity<Void> requestPasswordChange(
-            Authentication authentication,
-            HttpServletRequest httpRequest
-    );
+    public @interface RequestPasswordChange {}
 
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
     @Operation(
             summary = "회원탈퇴 (로그인 사용자)",
             description = """
@@ -41,8 +61,5 @@ public interface UserAccountApi {
                     description = "회원탈퇴 완료 (본문 없음)"
             )
     )
-    ResponseEntity<Void> deleteAccount(
-            Authentication authentication,
-            HttpServletResponse httpResponse
-    );
+    public @interface DeleteAccount {}
 }
