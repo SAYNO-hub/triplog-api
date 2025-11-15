@@ -15,6 +15,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 사용자 계정(User Account) 관련 REST 컨트롤러
+ * Base Path: /api/user
+ *
+ * 담당 기능:
+ * - 로그인된 사용자의 비밀번호 변경(확정 전) 링크 요청
+ * - 로그인된 사용자의 계정 탈퇴(Soft Delete)
+ */
 @RestController
 @RequestMapping("/api/user")
 @RequiredArgsConstructor
@@ -26,7 +34,16 @@ public class UserAccountController implements UserAccountApi {
     private final AuthService authService;
 
     /**
-     * 로그인 상태에서 "비밀번호 변경 확인 링크"를 내 메일로 보내기
+     * 비밀번호 변경 확인 링크 요청
+     * POST /api/user/password-change/request
+     *
+     * 설명:
+     * - 로그인된 사용자의 이메일 주소로 “비밀번호 변경 확인용 매직 링크”를 발송한다.
+     * - JWT 인증 필수 (Authentication 에서 email 추출)
+     * - 발송 후에는 항상 202 Accepted 반환
+     *
+     * 응답:
+     * - 202 Accepted
      */
     @Override
     @PostMapping("/password-change/request")
@@ -40,6 +57,18 @@ public class UserAccountController implements UserAccountApi {
         return ResponseEntity.accepted().build();
     }
 
+    /**
+     * 회원탈퇴 (Soft Delete)
+     * DELETE /api/user
+     *
+     * 설명:
+     * - 인증된 사용자의 계정을 즉시 soft delete 처리한다.
+     *   → DB 삭제가 아니라 deletedAt timestamp 를 기록하는 방식.
+     * - 탈퇴 후 access_token 쿠키를 삭제해 자동 로그아웃 처리.
+     *
+     * 응답:
+     * - 204 No Content
+     */
     @Override
     @DeleteMapping
     public ResponseEntity<Void> deleteAccount(
@@ -48,10 +77,8 @@ public class UserAccountController implements UserAccountApi {
     ) {
         String email = (String) authentication.getPrincipal();
 
-        // 1) soft delete
         userService.deleteUserByEmail(email);
-        // 2) access_token 쿠키 삭제 (로그아웃 효과)
-        authService.logout(httpResponse);
+        authService.logout(httpResponse); // 쿠키 삭제 (로그아웃 효과)
 
         return ResponseEntity.noContent().build();
     }
