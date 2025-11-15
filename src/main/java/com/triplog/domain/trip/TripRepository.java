@@ -1,6 +1,6 @@
 package com.triplog.domain.trip;
 
-import com.triplog.domain.user.User;
+import com.triplog.domain.user.model.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
