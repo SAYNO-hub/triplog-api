@@ -20,9 +20,8 @@ import java.util.Date;
 public class JweProvider {
 
     private final SecretKey secretKey;
-    private static final long EXP = 60 * 60 * 1000L; // 1시간
 
-    public JweProvider(@Value("${jwt.secret-key}") String secret) {
+    public JweProvider(@Value("${jwt.secret}") String secret) {
         this.secretKey = new SecretKeySpec(secret.getBytes(), "AES");
     }
 
@@ -30,6 +29,8 @@ public class JweProvider {
     public String createToken(String email, AuthProvider provider) throws JOSEException {
         Date now = new Date();
 
+        // 1시간
+        long EXP = 60 * 60 * 1000L;
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(email)
                 .issueTime(new Date())

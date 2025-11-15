@@ -19,10 +19,6 @@ import java.util.Map;
 @Tag(name = "Password Reset", description = "비밀번호 재설정(비로그인 사용자) API")
 public interface PasswordResetApi {
 
-    // =====================================================================
-    // 1. 비밀번호 재설정 링크 요청 (비로그인)
-    // =====================================================================
-
     @Operation(
             summary = "비밀번호 재설정 링크 요청 (비로그인)",
             description = """
@@ -54,15 +50,10 @@ public interface PasswordResetApi {
                     )
             }
     )
-
     ResponseEntity<Void> requestPasswordReset(
             @Valid @RequestBody PasswordResetLinkRequestDto request,
             HttpServletRequest httpRequest
     );
-
-    // =====================================================================
-    // 2. 비밀번호 재설정 토큰 검증
-    // =====================================================================
 
     @Operation(
             summary = "비밀번호 재설정 토큰 검증",
@@ -99,14 +90,9 @@ public interface PasswordResetApi {
                     )
             }
     )
-
     ResponseEntity<Map<String, Boolean>> verifyPasswordResetToken(
             @RequestParam("token") String token
     );
-
-    // =====================================================================
-    // 3. 비밀번호 재설정 완료
-    // =====================================================================
 
     @Operation(
             summary = "비밀번호 재설정 완료",
@@ -149,7 +135,6 @@ public interface PasswordResetApi {
                     )
             }
     )
-
     ResponseEntity<Map<String, String>> completePasswordReset(
             @Valid @RequestBody PasswordResetCompleteRequestDto request
     );

@@ -10,8 +10,8 @@ import lombok.Getter;
 public class LoginTestResponseDto {
 
     @Schema(description = "JWE 액세스 토큰", example = "eyJlbmMiOiJBMjU2R0NNIiwiYWxnIjoiZGlyIn0....")
-    private final String accessToken;
+    private String accessToken;
 
     @Schema(description = "사용자 정보")
-    private final LoginResponseDto user;
+    private LoginResponseDto user;
 }

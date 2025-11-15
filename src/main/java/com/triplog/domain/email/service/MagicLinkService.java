@@ -31,10 +31,6 @@ public class MagicLinkService {
     private final MailService mailService;
     private final PasswordEncoder passwordEncoder;
 
-    // =====================================================================
-    // 1. 회원가입 이메일 인증 링크 발송
-    // =====================================================================
-
     @Transactional
     public void sendSignupVerifyLink(String email, String appBaseUrl) {
         long activeCount = emailTokenRepository
@@ -86,10 +82,6 @@ public class MagicLinkService {
         user.markEmailVerified();
         emailToken.markUsed();
     }
-
-    // =====================================================================
-    // 2. 비밀번호 재설정(비로그인)
-    // =====================================================================
 
     @Transactional
     public void sendPasswordResetLink(PasswordResetLinkRequestDto request, String appBaseUrl) {
@@ -158,10 +150,6 @@ public class MagicLinkService {
         emailToken.markUsed(); // 1회성 사용 처리
     }
 
-    // =====================================================================
-    // 3. 비밀번호 변경(로그인 사용자)
-    // =====================================================================
-
     @Transactional
     public void sendPasswordChangeLinkForCurrentUser(String email, String appBaseUrl) {
         User me = userRepository.findByEmail(email)
@@ -196,10 +184,6 @@ public class MagicLinkService {
                 "아래 링크를 클릭하여 비밀번호를 변경하세요 (유효 " + EXPIRE_MINUTES + "분)\n\n" + url
         );
     }
-
-    // =====================================================================
-    // 내부 유틸
-    // =====================================================================
 
     private String buildEmailVerificationUrl(String appBaseUrl,
                                              String tokenValue,
