@@ -80,7 +80,7 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalArgumentException("EMAIL_NOT_FOUND"));
 
         if (user.isDeleted()) {
-            throw new IllegalStateException("ACCOUNT_DELETED");
+            throw new IllegalStateException("USER_DELETED");
         }
 
         if (user.getPassword() == null ||

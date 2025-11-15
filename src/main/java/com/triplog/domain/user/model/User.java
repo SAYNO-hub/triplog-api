@@ -54,7 +54,7 @@ public class User {
     @Column(nullable = false)
     private boolean emailVerified = false;  // 기본 false
 
-    private LocalDateTime deletedAt;
+    private LocalDateTime deletedAt; // null이면 활성 계정
 
     // === 팩토리 메서드 ===
     public static User createLocalUser(String email,
@@ -96,7 +96,7 @@ public class User {
         return deletedAt != null;
     }
 
-    public void softDelete() {
+    public void delete() {
         this.deletedAt = LocalDateTime.now();
     }
 }
