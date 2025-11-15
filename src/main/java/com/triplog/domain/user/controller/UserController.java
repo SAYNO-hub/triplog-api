@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/user")
 @RequiredArgsConstructor
-public class UserAccountController implements UserAccountApi {
+public class UserController implements UserAccountApi {
 
     private final MagicLinkService magicLinkService;
     private final FrontendUrlResolver frontendUrlResolver;

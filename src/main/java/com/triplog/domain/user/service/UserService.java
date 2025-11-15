@@ -14,7 +14,9 @@ public class UserService {
     private final UserRepository userRepository;
 
     /**
-     * 이메일 기준으로 회원 탈퇴 (soft delete)
+     * 이메일 기준 사용자 삭제 처리
+     * - 사용자를 찾을 수 없으면 USER_NOT_FOUND
+     * - 이미 삭제된 계정이면 USER_ALREADY_DELETED
      */
     public void deleteUserByEmail(String email) {
         User user = userRepository.findByEmail(email)
@@ -24,6 +26,6 @@ public class UserService {
             throw new IllegalStateException("USER_ALREADY_DELETED");
         }
 
-        user.softDelete();   // 실제 삭제 대신 deletedAt 세팅
+        user.delete();
     }
 }
