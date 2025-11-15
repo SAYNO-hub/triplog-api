@@ -68,7 +68,7 @@ public class SecurityConfig {
                 .requestMatchers(
                         "/api/auth/**",
                         "/api/public/**",
-                        "/health"
+                        "/actuator/**"
                 ).permitAll()
                 .requestMatchers("/api/**").authenticated()
 
