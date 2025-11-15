@@ -11,3 +11,11 @@ oauth:
     redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:3000/auth/kakao/callback}
     token-uri: ${KAKAO_TOKEN_URI:https://kauth.kakao.com/oauth/token}
     user-info-uri: ${KAKAO_USERINFO_URI:https://kapi.kakao.com/v2/user/me}
+
+frontend:
+  default-base-url: http://localhost:3000
+
+swagger:
+  server:
+    local: http://localhost:8080
+    prod: ${SWAGGER_SERVER_PROD_URL:http://ec2-3-35-222-76.ap-northeast-2.compute.amazonaws.com:8080}
