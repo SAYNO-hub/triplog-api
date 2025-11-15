@@ -1,8 +1,8 @@
 package com.triplog.domain.photo;
 
-import com.triplog.domain.trip.Trip;
-import com.triplog.domain.user.User;
 import com.triplog.domain.schedule.ScheduleItem;
+import com.triplog.domain.trip.Trip;
+import com.triplog.domain.user.model.User;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;

@@ -1,6 +1,6 @@
 package com.triplog.domain.trip;
 
-import com.triplog.domain.user.User;
+import com.triplog.domain.user.model.User;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
