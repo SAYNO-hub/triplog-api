@@ -25,10 +25,6 @@ public class AuthService {
     private final MagicLinkService magicLinkService;
     private final FrontendUrlResolver frontendUrlResolver;
 
-    // =====================================================
-    // 회원가입
-    // =====================================================
-
     @Transactional
     public SignupResponseDto signup(SignupRequestDto request, HttpServletRequest httpRequest) {
         if (userRepository.existsByEmailAndProvider(request.getEmail(), AuthProvider.LOCAL)) {
@@ -49,10 +45,6 @@ public class AuthService {
         return SignupResponseDto.from(user);
     }
 
-    // =====================================================
-    // 로그인 (쿠키 + 바디)
-    // =====================================================
-
     @Transactional(readOnly = true)
     public LoginResponseDto login(LoginRequestDto request, HttpServletResponse httpResponse) {
         User user = authenticateUser(request);
@@ -62,20 +54,12 @@ public class AuthService {
         return LoginResponseDto.from(user);
     }
 
-    // =====================================================
-    // 소셜로그인 (카카오)
-    // =====================================================
-
     @Transactional
     public LoginResponseDto loginWithUser(User user, HttpServletResponse httpResponse) {
         String token = createAccessToken(user);
         writeAuthCookie(httpResponse, token);
         return LoginResponseDto.from(user);
     }
-
-    // =====================================================
-    // 로그인 테스트 (쿠키 X, 바디로만 토큰 확인)
-    // =====================================================
 
     @Transactional(readOnly = true)
     public LoginTestResponseDto loginForTest(LoginRequestDto request) {
@@ -86,17 +70,9 @@ public class AuthService {
         return new LoginTestResponseDto(token, userInfo);
     }
 
-    // =====================================================
-    // 로그아웃
-    // =====================================================
-
     public void logout(HttpServletResponse httpResponse) {
         clearAuthCookie(httpResponse);
     }
-
-    // =====================================================
-    // 내부 공통 메서드
-    // =====================================================
 
     /** 이메일 + 비밀번호 + 이메일 인증 여부 + 탈퇴 여부까지 공통 검증 */
     private User authenticateUser(LoginRequestDto request) {

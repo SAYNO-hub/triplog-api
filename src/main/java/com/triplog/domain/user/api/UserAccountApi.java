@@ -11,10 +11,6 @@ import org.springframework.security.core.Authentication;
 @Tag(name = "User Account", description = "로그인 사용자 계정 관련 API (비밀번호 변경 등)")
 public interface UserAccountApi {
 
-    // =====================================================================
-    // 1. 비밀번호 변경 확인 링크 요청 (로그인 사용자)
-    // =====================================================================
-
     @Operation(
             summary = "비밀번호 변경 확인 링크 요청 (로그인 사용자)",
             description = """
@@ -28,15 +24,10 @@ public interface UserAccountApi {
                     description = "요청 정상 처리 (메일 발송 여부와 관계 없이 동일 응답)"
             )
     )
-
     ResponseEntity<Void> requestPasswordChange(
             Authentication authentication,
             HttpServletRequest httpRequest
     );
-
-    // =====================================================================
-    // 2. 회원탈퇴 (로그인 사용자)
-    // =====================================================================
 
     @Operation(
             summary = "회원탈퇴 (로그인 사용자)",
@@ -50,7 +41,6 @@ public interface UserAccountApi {
                     description = "회원탈퇴 완료 (본문 없음)"
             )
     )
-
     ResponseEntity<Void> deleteAccount(
             Authentication authentication,
             HttpServletResponse httpResponse

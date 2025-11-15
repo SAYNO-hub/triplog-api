@@ -24,10 +24,10 @@ public class UserAccountController implements UserAccountApi {
     private final FrontendUrlResolver frontendUrlResolver;
     private final UserService userService;
     private final AuthService authService;
+
     /**
      * 로그인 상태에서 "비밀번호 변경 확인 링크"를 내 메일로 보내기
      */
-
     @Override
     @PostMapping("/password-change/request")
     public ResponseEntity<Void> requestPasswordChange(

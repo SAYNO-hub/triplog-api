@@ -21,10 +21,6 @@ import java.util.Map;
 @Tag(name = "Auth", description = "회원가입 · 로그인 · 이메일 인증 API")
 public interface AuthApi {
 
-    // =====================================================================
-    // 1. 회원가입
-    // =====================================================================
-
     @Operation(
             summary = "회원가입 (로컬 계정)",
             description = """
@@ -72,15 +68,10 @@ public interface AuthApi {
                     )
             }
     )
-
     ResponseEntity<SignupResponseDto> signup(
             @Valid @RequestBody SignupRequestDto request,
             HttpServletRequest httpRequest
     );
-
-    // =====================================================================
-    // 2. 이메일 인증 링크 재발송
-    // =====================================================================
 
     @Operation(
             summary = "회원가입 이메일 인증 링크 재발송",
@@ -111,15 +102,10 @@ public interface AuthApi {
                     )
             }
     )
-
     ResponseEntity<Void> resendVerifyLink(
             @RequestBody EmailVerificationResendRequestDto request,
             HttpServletRequest httpRequest
     );
-
-    // =====================================================================
-    // 3. 이메일 인증 완료 처리 (토큰 검증)
-    // =====================================================================
 
     @Operation(
             summary = "회원가입 이메일 인증 확정",
@@ -160,14 +146,9 @@ public interface AuthApi {
                     )
             }
     )
-
     ResponseEntity<Map<String, Object>> confirmSignupByToken(
             @RequestBody EmailVerificationConfirmRequestDto request
     );
-
-    // =====================================================================
-    // 4. 로그인
-    // =====================================================================
 
     @Operation(
             summary = "로그인 (쿠키 + 바디 응답)",
@@ -214,15 +195,10 @@ public interface AuthApi {
                     )
             }
     )
-
     ResponseEntity<LoginResponseDto> login(
             @Valid @RequestBody LoginRequestDto request,
             HttpServletResponse httpResponse
     );
-
-    // =====================================================================
-    // 5. 로그아웃
-    // =====================================================================
 
     @Operation(
             summary = "로그아웃",
@@ -237,13 +213,7 @@ public interface AuthApi {
                     )
             }
     )
-
     ResponseEntity<Void> logout(HttpServletResponse httpResponse);
-
-
-    // =====================================================================
-    // 6. 카카오 소셜 로그인
-    // =====================================================================
 
     @Operation(
             summary = "카카오 소셜 로그인",
@@ -290,15 +260,10 @@ public interface AuthApi {
                     )
             }
     )
-
     ResponseEntity<LoginResponseDto> kakaoLogin(
             @Valid @RequestBody KakaoLoginRequestDto request,
             HttpServletResponse httpResponse
     );
-
-    // =====================================================================
-    // 7. 로그인 테스트 (쿠키 없이 토큰만 확인용)
-    // =====================================================================
 
     @Operation(
             summary = "로그인 테스트 (Postman용)",
@@ -346,7 +311,6 @@ public interface AuthApi {
                     )
             }
     )
-
     ResponseEntity<LoginTestResponseDto> loginForTesting(
             @Valid @RequestBody LoginRequestDto request
     );
