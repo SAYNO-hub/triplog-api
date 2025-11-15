@@ -39,9 +39,25 @@ public class WishlistService {
      * 위시리스트 추가
      */
     @Transactional
-    public WishlistItem addWishlistItem(Long tripId, Long placeId, String userMemo, Boolean isAiSuggested) {
+    public WishlistItem addWishlistItem(Long tripId, String kakaoPlaceId, String name, String category,
+                                        String address, Double lat, Double lng, String imageUrl, String phone) {
         Trip trip = getTripById(tripId);
-        Place place = getPlaceById(placeId);
+
+        // Place 찾거나 생성
+        Place place = placeRepository.findByExternalPlaceId(kakaoPlaceId)
+            .orElseGet(() -> {
+                Place newPlace = Place.builder()
+                    .externalPlaceId(kakaoPlaceId)
+                    .placeName(name)
+                    .category(category)
+                    .address(address)
+                    .latitude(lat != null ? java.math.BigDecimal.valueOf(lat) : null)
+                    .longitude(lng != null ? java.math.BigDecimal.valueOf(lng) : null)
+                    .photoUrl(imageUrl)
+                    .phone(phone)
+                    .build();
+                return placeRepository.save(newPlace);
+            });
 
         // 중복 체크
         if (wishlistItemRepository.existsByTripAndPlace(trip, place)) {
@@ -51,8 +67,7 @@ public class WishlistService {
         WishlistItem wishlistItem = WishlistItem.builder()
             .trip(trip)
             .place(place)
-            .userMemo(userMemo)
-            .isAiSuggested(isAiSuggested != null ? isAiSuggested : false)
+            .isAiSuggested(false)
             .isScheduled(false)
             .build();
 

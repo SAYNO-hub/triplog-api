@@ -12,22 +12,56 @@ import lombok.Setter;
 public class WishlistAddRequest {
 
     @Schema(
-        description = "장소 ID (Kakao Place ID)",
+        description = "카카오 Place ID",
         example = "27338954",
         required = true
     )
-    private String placeId;
+    private String kakaoPlaceId;
 
     @Schema(
-        description = "사용자 메모 (선택사항)",
-        example = "해운대 일출 보러 가기"
+        description = "장소 이름",
+        example = "해운대 해수욕장",
+        required = true
     )
-    private String userMemo;
+    private String name;
 
     @Schema(
-        description = "AI 추천 여부 (선택사항, 기본값: false)",
-        example = "false",
-        defaultValue = "false"
+        description = "카테고리",
+        example = "관광지",
+        required = true
     )
-    private Boolean isAiSuggested;
+    private String category;
+
+    @Schema(
+        description = "주소",
+        example = "부산광역시 해운대구 우동",
+        required = true
+    )
+    private String address;
+
+    @Schema(
+        description = "위도",
+        example = "35.158698",
+        required = true
+    )
+    private Double lat;
+
+    @Schema(
+        description = "경도",
+        example = "129.160384",
+        required = true
+    )
+    private Double lng;
+
+    @Schema(
+        description = "이미지 URL",
+        example = "https://example.com/image.jpg"
+    )
+    private String imageUrl;
+
+    @Schema(
+        description = "전화번호",
+        example = "051-123-4567"
+    )
+    private String phone;
 }

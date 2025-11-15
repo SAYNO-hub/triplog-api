@@ -3,7 +3,9 @@ package com.triplog.external;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Flux;
@@ -50,13 +52,19 @@ public class OpenAIClient {
             .doOnNext(chunk -> {
                 log.debug("OpenAI chunk: {}", chunk);
 
-                // "data: " 접두사 제거
-                if (chunk.startsWith("data: ")) {
-                    String data = chunk.substring(6).trim();
+                // SSE 포맷("data: {...}") 또는 raw JSON("{...}") 처리
+                String data;
+                if (chunk.startsWith("data:")) {
+                    // SSE format: "data: {...}" 또는 "data:{...}"
+                    data = chunk.substring(chunk.indexOf(':') + 1).trim();
+                } else {
+                    // Raw JSON format
+                    data = chunk.trim();
+                }
 
-                    if (!"[DONE]".equals(data)) {
-                        onChunk.accept(data);
-                    }
+                // 빈 데이터나 종료 신호가 아닌 경우에만 처리
+                if (!data.isEmpty() && !"[DONE]".equals(data)) {
+                    onChunk.accept(data);
                 }
             })
             .doOnComplete(() -> {
@@ -65,6 +73,54 @@ public class OpenAIClient {
             })
             .doOnError(error -> {
                 log.error("OpenAI API 오류", error);
+                onComplete.accept("error: " + error.getMessage());
+            })
+            .subscribe();
+    }
+
+    /**
+     * 스트리밍 방식으로 OpenAI API 호출 - ServerSentEvent 타입 사용
+     * (Spring WebFlux 내장 SSE 파서 활용)
+     */
+    public void streamChatCompletionWithSSE(List<Map<String, String>> messages,
+                                            Consumer<String> onChunk,
+                                            Consumer<String> onComplete) {
+
+        WebClient webClient = WebClient.builder()
+            .baseUrl(OPENAI_API_URL)
+            .defaultHeader("Authorization", "Bearer " + apiKey)
+            .defaultHeader("Content-Type", "application/json")
+            .build();
+
+        Map<String, Object> requestBody = Map.of(
+            "model", "gpt-3.5-turbo",
+            "messages", messages,
+            "stream", true,
+            "temperature", 0.7
+        );
+
+        webClient.post()
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(requestBody)
+            .retrieve()
+            .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {})
+            .doOnNext(event -> {
+                log.debug("SSE Event - id: {}, event: {}, data: {}",
+                    event.id(), event.event(), event.data());
+
+                String data = event.data();
+
+                // 빈 데이터나 종료 신호가 아닌 경우에만 처리
+                if (data != null && !data.isEmpty() && !"[DONE]".equals(data)) {
+                    onChunk.accept(data);
+                }
+            })
+            .doOnComplete(() -> {
+                log.info("OpenAI 스트리밍 완료 (SSE)");
+                onComplete.accept("completed");
+            })
+            .doOnError(error -> {
+                log.error("OpenAI API 오류 (SSE)", error);
                 onComplete.accept("error: " + error.getMessage());
             })
             .subscribe();

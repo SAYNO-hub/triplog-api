@@ -285,6 +285,126 @@ public class AIService {
     }
 
     /**
+     * AI 일정 추천 (위시리스트 기반 스케줄 생성)
+     * 외부 API 호출만 수행하므로 트랜잭션 불필요
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public Map<String, Object> recommendSchedule(Long tripId, List<String> wishlistIds, String prompt) {
+        // 1. 여행 정보 조회
+        Trip trip = getTripById(tripId);
+
+        // 2. 위시리스트 항목 조회
+        List<Long> wishlistIdList = wishlistIds.stream()
+            .map(Long::parseLong)
+            .collect(Collectors.toList());
+
+        List<WishlistItem> wishlistItems = wishlistItemRepository.findAllById(wishlistIdList);
+
+        if (wishlistItems.isEmpty()) {
+            throw new IllegalArgumentException("선택된 위시리스트 항목이 없습니다");
+        }
+
+        // 3. 위시리스트 장소 정보 포맷팅
+        StringBuilder placesInfo = new StringBuilder();
+        for (int i = 0; i < wishlistItems.size(); i++) {
+            WishlistItem item = wishlistItems.get(i);
+            placesInfo.append(String.format("%d. %s (%s) - %s\n",
+                i + 1,
+                item.getPlace().getPlaceName(),
+                item.getPlace().getCategory(),
+                item.getPlace().getAddress()));
+        }
+
+        // 4. AI 프롬프트 생성
+        String systemPrompt = """
+            당신은 한국 여행 일정 최적화 전문가입니다.
+            사용자가 선택한 위시리스트 장소들을 바탕으로 효율적인 당일치기 일정을 추천해주세요.
+
+            응답 형식:
+            1. 먼저 전체 일정에 대한 간단한 설명을 작성하세요 (2-3문장)
+            2. 그 다음 시간순으로 각 장소를 방문하는 일정을 작성하세요
+            3. 마지막에 반드시 JSON 배열 형식으로 상세 일정을 작성하세요
+
+            JSON 형식:
+            [
+              {
+                "visitOrder": 1,
+                "placeId": 장소ID,
+                "placeName": "장소명",
+                "arrivalTime": "09:00",
+                "durationMinutes": 120,
+                "aiComment": "추천 이유 또는 팁"
+              }
+            ]
+
+            규칙:
+            - 당일치기 여행이므로 09:00-21:00 사이에 모든 일정 배치
+            - 동선을 고려하여 효율적인 순서로 배치
+            - 각 장소별 적절한 체류 시간 할당 (관광지 90-120분, 식당 60-90분, 카페 30-60분)
+            - 이동 시간도 고려하여 현실적인 일정 구성
+            - 점심/저녁 시간대(12:00-13:30, 18:00-19:30)에는 식당 배치
+            - 사용자의 요구사항을 최대한 반영
+
+            주의: JSON 배열은 반드시 포함되어야 하며, placeId는 제공된 장소 목록의 ID를 정확히 사용하세요.
+            """;
+
+        String userPrompt = String.format("""
+            여행 정보:
+            - 제목: %s
+            - 날짜: %s (당일치기)
+            %s
+
+            선택된 장소:
+            %s
+
+            사용자 요구사항:
+            %s
+
+            위 장소들을 방문하는 최적의 일정을 추천해주세요.
+            """,
+            trip.getTitle(),
+            trip.getTravelDate().toString(),
+            trip.getDestination() != null && !trip.getDestination().isEmpty()
+                ? "- 목적지: " + trip.getDestination() : "",
+            placesInfo.toString(),
+            prompt != null && !prompt.isEmpty() ? prompt : "효율적이고 즐거운 일정으로 추천해주세요"
+        );
+
+        // 5. OpenAI 호출
+        String aiResponse = openAIClient.chatCompletion(systemPrompt, userPrompt);
+
+        if (aiResponse == null || aiResponse.trim().isEmpty()) {
+            log.error("OpenAI API 응답 없음");
+            throw new RuntimeException("AI 일정 추천에 실패했습니다");
+        }
+
+        log.info("AI 일정 추천 응답: {}", aiResponse);
+
+        // 6. JSON 파싱
+        Map<String, Object> rawJson = new HashMap<>();
+        try {
+            String jsonArray = extractJsonArray(aiResponse);
+            if (jsonArray != null && !jsonArray.isEmpty()) {
+                List<Map<String, Object>> scheduleItems = objectMapper.readValue(jsonArray, List.class);
+                rawJson.put("scheduleItems", scheduleItems);
+            }
+        } catch (JsonProcessingException e) {
+            log.error("AI 응답 JSON 파싱 실패: {}", aiResponse, e);
+            // JSON 파싱 실패해도 rawText는 반환
+        }
+
+        // 7. 응답 생성
+        String itineraryRawId = "raw-" + System.currentTimeMillis();
+        Map<String, Object> response = new HashMap<>();
+        response.put("itineraryRawId", itineraryRawId);
+        response.put("rawText", aiResponse);
+        response.put("rawJson", rawJson);
+        response.put("used", false);
+
+        return response;
+    }
+
+    /**
      * JSON 배열 추출 (AI 응답에서 순수 JSON만 추출)
      */
     private String extractJsonArray(String text) {

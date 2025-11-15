@@ -47,26 +47,25 @@ public class WishlistController {
      * POST /api/trip/{tripId}/wishlist
      */
     @PostMapping
-    public ResponseEntity<Map<String, Object>> addWishlistItem(
+    public ResponseEntity<WishlistResponseDto> addWishlistItem(
         @PathVariable Long tripId,
         @RequestBody WishlistAddRequest request
     ) {
         log.info("위시리스트 추가: tripId={}, request={}", tripId, request);
 
-        Long placeId = Long.parseLong(request.getPlaceId());
         WishlistItem item = wishlistService.addWishlistItem(
             tripId,
-            placeId,
-            null, // memo 불필요
-            request.getIsAiSuggested()
+            request.getKakaoPlaceId(),
+            request.getName(),
+            request.getCategory(),
+            request.getAddress(),
+            request.getLat(),
+            request.getLng(),
+            request.getImageUrl(),
+            request.getPhone()
         );
 
-        Map<String, Object> response = new HashMap<>();
-        response.put("wishlistId", item.getId() != null ? item.getId().toString() : null);
-        response.put("tripId", tripId.toString());
-        response.put("placeId", request.getPlaceId());
-        response.put("createdAt", item.getCreatedAt() != null ?
-            item.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) + "Z" : null);
+        WishlistResponseDto response = WishlistResponseDto.from(item);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }

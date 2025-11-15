@@ -29,7 +29,7 @@ public class Trip {
     @Column(nullable = false)
     private String title;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String destination;
 
     @Column(nullable = false)

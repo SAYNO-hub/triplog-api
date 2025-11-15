@@ -175,12 +175,12 @@ public class AIController {
         log.info("AI 일정 추천 요청: tripId={}, requestTripId={}, wishlistIds={}, prompt={}",
             tripId, request.getTripId(), request.getWishlistIds(), request.getPrompt());
 
-        // TODO: AI 일정 추천 로직 구현
-        Map<String, Object> response = new HashMap<>();
-        response.put("itineraryRawId", "temp-raw-" + System.currentTimeMillis());
-        response.put("rawText", "1일차: 오전 9시 출발 → 해운대 → 광안리\n2일차: 자갈치시장 → 송정 (구현 예정)");
-        response.put("rawJson", new HashMap<>());
-        response.put("used", false);
+        // AI 일정 추천 서비스 호출
+        Map<String, Object> response = aiService.recommendSchedule(
+            tripId,
+            request.getWishlistIds(),
+            request.getPrompt()
+        );
 
         return ResponseEntity.ok(response);
     }
