@@ -5,6 +5,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -44,14 +46,14 @@ public class WishlistAddRequest {
         example = "35.158698",
         required = true
     )
-    private Double lat;
+    private BigDecimal lat;
 
     @Schema(
         description = "경도",
         example = "129.160384",
         required = true
     )
-    private Double lng;
+    private BigDecimal lng;
 
     @Schema(
         description = "이미지 URL",

@@ -19,10 +19,10 @@ import java.time.LocalDateTime;
 public class TripResponseDto {
 
     @Schema(description = "여행 ID", example = "1")
-    private String tripId;
+    private Long tripId;
 
     @Schema(description = "사용자 ID", example = "1")
-    private String userId;
+    private Long userId;
 
     @Schema(description = "여행 제목", example = "부산 당일치기")
     private String title;
@@ -31,17 +31,16 @@ public class TripResponseDto {
     private LocalDate date;
 
     @Schema(description = "생성일시", example = "2025-11-13T19:30:00Z")
-    private String createdAt;
+    private LocalDateTime createdAt;
 
     @JsonIgnore
     public static TripResponseDto from(Trip trip) {
         return TripResponseDto.builder()
-            .tripId(trip.getId() != null ? trip.getId().toString() : null)
-            .userId(trip.getUser() != null && trip.getUser().getId() != null ?
-                trip.getUser().getId().toString() : null)
+            .tripId(trip.getId())
+            .userId(trip.getUser() != null ? trip.getUser().getId() : null)
             .title(trip.getTitle())
             .date(trip.getTravelDate())
-            .createdAt(trip.getCreatedAt() != null ? trip.getCreatedAt().toString() + "Z" : null)
+            .createdAt(trip.getCreatedAt())
             .build();
     }
 }

@@ -36,10 +36,10 @@ public class TripController {
         Trip trip = tripService.createTrip(userId, request);
 
         Map<String, Object> response = new HashMap<>();
-        response.put("tripId", trip.getId() != null ? trip.getId().toString() : null);
+        response.put("tripId", trip.getId());
         response.put("title", trip.getTitle());
-        response.put("date", trip.getTravelDate() != null ? trip.getTravelDate().toString() : null);
-        response.put("createdAt", trip.getCreatedAt() != null ? trip.getCreatedAt().toString() + "Z" : null);
+        response.put("date", trip.getTravelDate());
+        response.put("createdAt", trip.getCreatedAt());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -94,7 +94,7 @@ public class TripController {
         Trip trip = tripService.updateTrip(tripId, userId, request);
 
         Map<String, Object> response = new HashMap<>();
-        response.put("tripId", trip.getId() != null ? trip.getId().toString() : null);
+        response.put("tripId", trip.getId());
         response.put("message", "여행이 수정되었습니다");
 
         return ResponseEntity.ok(response);

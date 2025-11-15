@@ -14,10 +14,10 @@ import java.time.format.DateTimeFormatter;
 public class WishlistResponseDto {
 
     @Schema(description = "위시리스트 ID", example = "1")
-    private String wishlistId;
+    private Long wishlistId;
 
     @Schema(description = "여행 ID", example = "1")
-    private String tripId;
+    private Long tripId;
 
     @Schema(description = "상태", example = "ACTIVE")
     private String status;
@@ -31,9 +31,8 @@ public class WishlistResponseDto {
     @JsonIgnore
     public static WishlistResponseDto from(WishlistItem item) {
         return WishlistResponseDto.builder()
-            .wishlistId(item.getId() != null ? item.getId().toString() : null)
-            .tripId(item.getTrip() != null && item.getTrip().getId() != null ?
-                item.getTrip().getId().toString() : null)
+            .wishlistId(item.getId())
+            .tripId(item.getTrip() != null ? item.getTrip().getId() : null)
             .status("ACTIVE")
             .place(PlaceResponseDto.from(item.getPlace()))
             .createdAt(item.getCreatedAt() != null ?

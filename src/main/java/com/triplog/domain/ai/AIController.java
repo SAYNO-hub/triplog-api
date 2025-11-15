@@ -8,6 +8,7 @@ import com.triplog.dto.RecommendedPlaceDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -38,11 +39,8 @@ public class AIController {
     ) {
         log.info("AI 대화 시작: tripId={}", tripId);
 
-        // 선택된 위시리스트 ID 추출 및 변환
-        List<Long> selectedWishlistIds = request != null && request.getSelectedWishlistIds() != null ?
-            request.getSelectedWishlistIds().stream()
-                .map(Long::parseLong)
-                .collect(Collectors.toList()) : null;
+        // 선택된 위시리스트 ID 추출
+        List<Long> selectedWishlistIds = request != null ? request.getSelectedWishlistIds() : null;
 
         AIConversation conversation = aiService.startConversation(tripId, selectedWishlistIds);
 
@@ -62,7 +60,7 @@ public class AIController {
             response.put("initialMessage", null);
         }
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
@@ -160,7 +158,7 @@ public class AIController {
         response.put("conversationId", conversationId);
         response.put("message", "일정이 확정되었습니다");
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
@@ -172,8 +170,8 @@ public class AIController {
         @PathVariable Long tripId,
         @RequestBody AIScheduleRecommendRequest request
     ) {
-        log.info("AI 일정 추천 요청: tripId={}, requestTripId={}, wishlistIds={}, prompt={}",
-            tripId, request.getTripId(), request.getWishlistIds(), request.getPrompt());
+        log.info("AI 일정 추천 요청: tripId={}, wishlistIds={}, prompt={}",
+            tripId, request.getWishlistIds(), request.getPrompt());
 
         // AI 일정 추천 서비스 호출
         Map<String, Object> response = aiService.recommendSchedule(

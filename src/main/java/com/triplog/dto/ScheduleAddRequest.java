@@ -16,7 +16,7 @@ public class ScheduleAddRequest {
         example = "1",
         required = true
     )
-    private String placeId;
+    private Long placeId;
 
     @Schema(
         description = "방문 순서",

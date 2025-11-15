@@ -15,7 +15,7 @@ public class AIConversationStartRequest {
 
     @Schema(
         description = "선택된 위시리스트 ID 목록 (선택사항, 비어있으면 '오늘 포함' 선택된 항목 사용)",
-        example = "[\"1\", \"2\", \"3\"]"
+        example = "[1, 2, 3]"
     )
-    private List<String> selectedWishlistIds;
+    private List<Long> selectedWishlistIds;
 }

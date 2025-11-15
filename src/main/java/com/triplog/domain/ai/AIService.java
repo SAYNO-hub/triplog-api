@@ -289,16 +289,12 @@ public class AIService {
      * 외부 API 호출만 수행하므로 트랜잭션 불필요
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public Map<String, Object> recommendSchedule(Long tripId, List<String> wishlistIds, String prompt) {
+    public Map<String, Object> recommendSchedule(Long tripId, List<Long> wishlistIds, String prompt) {
         // 1. 여행 정보 조회
         Trip trip = getTripById(tripId);
 
         // 2. 위시리스트 항목 조회
-        List<Long> wishlistIdList = wishlistIds.stream()
-            .map(Long::parseLong)
-            .collect(Collectors.toList());
-
-        List<WishlistItem> wishlistItems = wishlistItemRepository.findAllById(wishlistIdList);
+        List<WishlistItem> wishlistItems = wishlistItemRepository.findAllById(wishlistIds);
 
         if (wishlistItems.isEmpty()) {
             throw new IllegalArgumentException("선택된 위시리스트 항목이 없습니다");

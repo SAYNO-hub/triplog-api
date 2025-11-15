@@ -2,7 +2,6 @@ package com.triplog.domain.wishlist;
 
 import com.triplog.dto.WishlistAddRequest;
 import com.triplog.dto.WishlistResponseDto;
-import com.triplog.dto.WishlistUpdateMemoRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

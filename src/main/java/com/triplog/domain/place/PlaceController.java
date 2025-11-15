@@ -24,11 +24,11 @@ public class PlaceController {
 
     /**
      * 장소 검색 (Kakao Local API - 키워드)
-     * GET /api/place/search?keyword=강남역 카페&x=127.0276&y=37.4979
+     * GET /api/place/search?keyword=강남역 카페&longitude=127.0276&latitude=37.4979
      *
      * @param keyword 검색 키워드 (필수)
-     * @param x 중심 경도 (선택)
-     * @param y 중심 위도 (선택)
+     * @param longitude 중심 경도 (선택)
+     * @param latitude 중심 위도 (선택)
      * @param radius 검색 반경(m), 0~20000 (선택, 기본: 5000)
      * @param page 페이지 번호 (선택, 기본: 1)
      * @param size 한 페이지 결과 수 (선택, 기본: 15)
@@ -37,16 +37,16 @@ public class PlaceController {
     @GetMapping("/search")
     public ResponseEntity<Map<String, Object>> searchPlaces(
         @RequestParam String keyword,
-        @RequestParam(required = false) Double x,
-        @RequestParam(required = false) Double y,
+        @RequestParam(required = false) Double longitude,
+        @RequestParam(required = false) Double latitude,
         @RequestParam(required = false, defaultValue = "5000") Integer radius,
         @RequestParam(required = false, defaultValue = "1") Integer page,
         @RequestParam(required = false, defaultValue = "15") Integer size
     ) {
-        log.info("장소 검색: keyword={}, x={}, y={}, radius={}", keyword, x, y, radius);
+        log.info("장소 검색: keyword={}, longitude={}, latitude={}, radius={}", keyword, longitude, latitude, radius);
 
         List<Map<String, Object>> results = placeService.searchPlacesByKakao(
-            keyword, x, y, radius, page, size
+            keyword, longitude, latitude, radius, page, size
         );
 
         Map<String, Object> response = new HashMap<>();
@@ -59,7 +59,7 @@ public class PlaceController {
 
     /**
      * 장소 검색 (Kakao Local API - 카테고리)
-     * GET /api/place/search/category?category=FD6&x=127.0276&y=37.4979
+     * GET /api/place/search/category?category=FD6&longitude=127.0276&latitude=37.4979
      *
      * 카테고리 코드:
      * - FD6: 음식점
@@ -69,8 +69,8 @@ public class PlaceController {
      * - CT1: 문화시설
      *
      * @param category 카테고리 코드 (필수)
-     * @param x 중심 경도 (필수)
-     * @param y 중심 위도 (필수)
+     * @param longitude 중심 경도 (필수)
+     * @param latitude 중심 위도 (필수)
      * @param radius 검색 반경(m), 0~20000 (선택, 기본: 5000)
      * @param page 페이지 번호 (선택, 기본: 1)
      * @param size 한 페이지 결과 수 (선택, 기본: 15)
@@ -79,16 +79,16 @@ public class PlaceController {
     @GetMapping("/search/category")
     public ResponseEntity<Map<String, Object>> searchPlacesByCategory(
         @RequestParam String category,
-        @RequestParam Double x,
-        @RequestParam Double y,
+        @RequestParam Double longitude,
+        @RequestParam Double latitude,
         @RequestParam(required = false, defaultValue = "5000") Integer radius,
         @RequestParam(required = false, defaultValue = "1") Integer page,
         @RequestParam(required = false, defaultValue = "15") Integer size
     ) {
-        log.info("카테고리 검색: category={}, x={}, y={}, radius={}", category, x, y, radius);
+        log.info("카테고리 검색: category={}, longitude={}, latitude={}, radius={}", category, longitude, latitude, radius);
 
         List<Map<String, Object>> results = placeService.searchPlacesByCategory(
-            category, x, y, radius, page, size
+            category, longitude, latitude, radius, page, size
         );
 
         Map<String, Object> response = new HashMap<>();

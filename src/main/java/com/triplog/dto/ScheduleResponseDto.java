@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter;
 public class ScheduleResponseDto {
 
     @Schema(description = "일정 ID", example = "1")
-    private String scheduleId;
+    private Long scheduleId;
 
     @Schema(description = "여행 날짜", example = "2025-12-01")
     private String date;
@@ -25,7 +25,7 @@ public class ScheduleResponseDto {
     @JsonIgnore
     public static ScheduleResponseDto from(ScheduleItem item) {
         return ScheduleResponseDto.builder()
-            .scheduleId(item.getId() != null ? item.getId().toString() : null)
+            .scheduleId(item.getId())
             .date(item.getTrip().getTravelDate() != null ?
                 item.getTrip().getTravelDate().format(DateTimeFormatter.ISO_LOCAL_DATE) : null)
             .place(PlaceResponseDto.from(item.getPlace()))

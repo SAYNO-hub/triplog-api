@@ -51,13 +51,12 @@ public class ScheduleController {
     ) {
         log.info("일정 추가: tripId={}, request={}", tripId, request);
 
-        Long placeId = Long.parseLong(request.getPlaceId());
         LocalTime arrivalTime = request.getArrivalTime() != null ?
             LocalTime.parse(request.getArrivalTime()) : null;
 
         ScheduleItem item = scheduleService.addScheduleItem(
             tripId,
-            placeId,
+            request.getPlaceId(),
             request.getVisitOrder(),
             arrivalTime,
             request.getDurationMinutes(),
@@ -65,7 +64,7 @@ public class ScheduleController {
         );
 
         Map<String, Object> response = new HashMap<>();
-        response.put("scheduleId", item.getId() != null ? item.getId().toString() : null);
+        response.put("scheduleId", item.getId());
         response.put("visitOrder", item.getVisitOrder());
         response.put("message", "일정에 추가되었습니다");
 
@@ -96,11 +95,10 @@ public class ScheduleController {
         List<Map<String, Object>> response = scheduleItems.stream()
             .map(item -> {
                 Map<String, Object> map = new HashMap<>();
-                map.put("scheduleId", item.getId() != null ? item.getId().toString() : null);
+                map.put("scheduleId", item.getId());
                 map.put("date", item.getTrip().getTravelDate() != null ?
-                    item.getTrip().getTravelDate().toString() : request.getDate());
-                map.put("placeId", item.getPlace().getId() != null ?
-                    item.getPlace().getId().toString() : null);
+                    item.getTrip().getTravelDate() : request.getDate());
+                map.put("placeId", item.getPlace().getId());
                 return map;
             })
             .collect(Collectors.toList());
@@ -131,7 +129,7 @@ public class ScheduleController {
         );
 
         Map<String, Object> response = new HashMap<>();
-        response.put("scheduleId", item.getId() != null ? item.getId().toString() : null);
+        response.put("scheduleId", item.getId());
         response.put("message", "일정이 수정되었습니다");
 
         return ResponseEntity.ok(response);

@@ -40,7 +40,7 @@ public class WishlistService {
      */
     @Transactional
     public WishlistItem addWishlistItem(Long tripId, String kakaoPlaceId, String name, String category,
-                                        String address, Double lat, Double lng, String imageUrl, String phone) {
+                                        String address, java.math.BigDecimal lat, java.math.BigDecimal lng, String imageUrl, String phone) {
         Trip trip = getTripById(tripId);
 
         // Place 찾거나 생성
@@ -51,8 +51,8 @@ public class WishlistService {
                     .placeName(name)
                     .category(category)
                     .address(address)
-                    .latitude(lat != null ? java.math.BigDecimal.valueOf(lat) : null)
-                    .longitude(lng != null ? java.math.BigDecimal.valueOf(lng) : null)
+                    .latitude(lat)
+                    .longitude(lng)
                     .photoUrl(imageUrl)
                     .phone(phone)
                     .build();

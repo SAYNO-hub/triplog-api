@@ -14,16 +14,10 @@ import java.util.List;
 public class AIScheduleRecommendRequest {
 
     @Schema(
-        description = "여행 ID",
-        example = "1"
-    )
-    private String tripId;
-
-    @Schema(
         description = "선택된 위시리스트 ID 목록",
-        example = "[\"1\", \"2\", \"3\"]"
+        example = "[1, 2, 3]"
     )
-    private List<String> wishlistIds;
+    private List<Long> wishlistIds;
 
     @Schema(
         description = "사용자 프롬프트 (요구사항)",

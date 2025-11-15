@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.math.BigDecimal;
+
 @Getter
 @Builder
 @Schema(description = "장소 응답")
@@ -27,10 +29,10 @@ public class PlaceResponseDto {
     private String address;
 
     @Schema(description = "위도", example = "35.158698")
-    private Double lat;
+    private BigDecimal lat;
 
     @Schema(description = "경도", example = "129.160384")
-    private Double lng;
+    private BigDecimal lng;
 
     @Schema(description = "이미지 URL", example = "https://example.com/image.jpg")
     private String imageUrl;
@@ -46,8 +48,8 @@ public class PlaceResponseDto {
             .name(place.getPlaceName())
             .category(place.getCategory())
             .address(place.getAddress())
-            .lat(place.getLatitude() != null ? place.getLatitude().doubleValue() : null)
-            .lng(place.getLongitude() != null ? place.getLongitude().doubleValue() : null)
+            .lat(place.getLatitude())
+            .lng(place.getLongitude())
             .imageUrl(place.getPhotoUrl())
             .phone(place.getPhone())
             .build();
