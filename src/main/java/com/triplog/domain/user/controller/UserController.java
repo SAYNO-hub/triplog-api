@@ -3,7 +3,7 @@ package com.triplog.domain.user.controller;
 import com.triplog.common.web.FrontendUrlResolver;
 import com.triplog.domain.auth.service.AuthService;
 import com.triplog.domain.email.service.MagicLinkService;
-import com.triplog.domain.user.api.UserAccountApi;
+import com.triplog.domain.user.docs.UserApiDocs;
 import com.triplog.domain.user.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -24,9 +24,10 @@ import org.springframework.web.bind.annotation.RestController;
  * - 로그인된 사용자의 계정 탈퇴(Soft Delete)
  */
 @RestController
-@RequestMapping("/api/user")
 @RequiredArgsConstructor
-public class UserController implements UserAccountApi {
+@UserApiDocs.UserAccountTag
+@RequestMapping("/api/user")
+public class UserController  {
 
     private final MagicLinkService magicLinkService;
     private final FrontendUrlResolver frontendUrlResolver;
@@ -45,8 +46,8 @@ public class UserController implements UserAccountApi {
      * 응답:
      * - 202 Accepted
      */
-    @Override
     @PostMapping("/password-change/request")
+    @UserApiDocs.RequestPasswordChange
     public ResponseEntity<Void> requestPasswordChange(
             Authentication auth,
             HttpServletRequest httpRequest
@@ -69,8 +70,8 @@ public class UserController implements UserAccountApi {
      * 응답:
      * - 204 No Content
      */
-    @Override
     @DeleteMapping
+    @UserApiDocs.DeleteAccount
     public ResponseEntity<Void> deleteAccount(
             Authentication authentication,
             HttpServletResponse httpResponse

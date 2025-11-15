@@ -41,7 +41,7 @@ public class SwaggerConfig {
                 .servers(List.of(
                         new Server()
                                 .url(prodServerUrl)
-                                .description("배포 서버"),
+                                .description("운영 배포 서버"),
                         new Server()
                                 .url(localServerUrl)
                                 .description("로컬 개발 서버")
