@@ -3,6 +3,7 @@ package com.triplog.config;
 import com.triplog.common.JweProvider;
 import com.triplog.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -23,6 +24,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    @Value("${frontend.default-base-url}")
+    private String defaultFrontendBaseUrl;
+
     private final JweProvider jweProvider;
 
     @Bean
@@ -41,7 +45,7 @@ public class SecurityConfig {
             // CORS (프론트 포트 맞춰서 추가 가능, 기본 3000 으로 설정)
             .cors(cors -> cors.configurationSource(req -> {
                 CorsConfiguration c = new CorsConfiguration();
-                c.setAllowedOrigins(List.of("http://localhost:3000"));
+                c.setAllowedOrigins(List.of(defaultFrontendBaseUrl));
                 c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
                 c.setAllowedHeaders(List.of("*"));
                 c.setExposedHeaders(List.of("Authorization", "Content-Disposition")); // 프론트에서 토큰/파일명 헤더 읽기 허용
