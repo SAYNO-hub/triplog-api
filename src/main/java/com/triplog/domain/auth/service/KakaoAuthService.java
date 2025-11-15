@@ -1,6 +1,5 @@
 package com.triplog.domain.auth.service;
 
-import com.triplog.domain.auth.kakao.KakaoOAuthClient;
 import com.triplog.domain.auth.model.AuthProvider;
 import com.triplog.domain.user.model.User;
 import com.triplog.domain.user.repository.UserRepository;
@@ -8,6 +7,7 @@ import com.triplog.dto.auth.LoginResponseDto;
 import com.triplog.dto.auth.kakao.KakaoLoginRequestDto;
 import com.triplog.dto.auth.kakao.KakaoTokenResponseDto;
 import com.triplog.dto.auth.kakao.KakaoUserInfoResponseDto;
+import com.triplog.infra.oauth.kakao.KakaoOAuthClient;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,8 +28,10 @@ public class KakaoAuthService {
     ) {
         // 1) code -> access_token
         KakaoTokenResponseDto tokenResponse =
-                kakaoOAuthClient.getAccessToken(request.getAuthorizationCode(),
-                        request.getRedirectUri());
+                kakaoOAuthClient.getAccessToken(
+                        request.getAuthorizationCode(),
+                        request.getRedirectUri()
+                );
 
         // 2) access_token -> kakao user info
         KakaoUserInfoResponseDto userInfo =

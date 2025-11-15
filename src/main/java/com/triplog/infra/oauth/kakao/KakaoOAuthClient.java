@@ -1,4 +1,4 @@
-package com.triplog.domain.auth.kakao;
+package com.triplog.infra.oauth.kakao;
 
 import com.triplog.dto.auth.kakao.KakaoTokenResponseDto;
 import com.triplog.dto.auth.kakao.KakaoUserInfoResponseDto;
@@ -20,17 +20,7 @@ public class KakaoOAuthClient {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
 
-        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
-        body.add("grant_type", "authorization_code");
-        body.add("client_id", properties.getClientId());
-        body.add("code", authorizationCode);
-        body.add("redirect_uri",
-                redirectUri != null && !redirectUri.isBlank()
-                        ? redirectUri
-                        : properties.getRedirectUri());
-
-        HttpEntity<MultiValueMap<String, String>> request =
-                new HttpEntity<>(body, headers);
+        HttpEntity<MultiValueMap<String, String>> request = getMultiValueMapHttpEntity(authorizationCode, redirectUri, headers);
 
         ResponseEntity<KakaoTokenResponseDto> response =
                 restTemplate.postForEntity(properties.getTokenUri(), request, KakaoTokenResponseDto.class);
@@ -40,6 +30,19 @@ public class KakaoOAuthClient {
         }
 
         return response.getBody();
+    }
+
+    private HttpEntity<MultiValueMap<String, String>> getMultiValueMapHttpEntity(String authorizationCode, String redirectUri, HttpHeaders headers) {
+        MultiValueMap<String, String> body = new LinkedMultiValueMap<>();
+        body.add("grant_type", "authorization_code");
+        body.add("client_id", properties.getClientId());
+        body.add("code", authorizationCode);
+        body.add("redirect_uri",
+                redirectUri != null && !redirectUri.isBlank()
+                        ? redirectUri
+                        : properties.getRedirectUri());
+
+        return new HttpEntity<>(body, headers);
     }
 
     public KakaoUserInfoResponseDto getUserInfo(String accessToken) {
