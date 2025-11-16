@@ -27,7 +27,7 @@ public class SwaggerConfig {
                     .email("support@triplog.com")))
             .servers(List.of(
                 new Server()
-                    .url(https://triplog-api.shop)
+                    .url("https://triplog-api.shop")
                     .description("운영 배포 서버"),
                 new Server()
                     .url("http://localhost:8080")
