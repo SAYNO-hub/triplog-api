@@ -1,6 +1,7 @@
 /.idea/
 /.gradle/
 /HELP.md
+.env
 
 ### Gradle ###
 .gradle
