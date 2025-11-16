@@ -1,5 +1,6 @@
 echo "Copying .env"
 cp /home/ubuntu/app/.env /home/ubuntu/triplog/.env
+sudo chmod -R 777 /home/ubuntu/triplog
 
 cd /home/ubuntu/triplog
 
