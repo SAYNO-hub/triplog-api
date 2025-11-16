@@ -18,4 +18,4 @@ frontend:
 swagger:
   server:
     local: http://localhost:8080
-    prod: ${SWAGGER_SERVER_PROD_URL:http://ec2-3-35-222-76.ap-northeast-2.compute.amazonaws.com:8080}
+    prod: ${SWAGGER_SERVER_PROD_URL:https://triplog-api.shop}
