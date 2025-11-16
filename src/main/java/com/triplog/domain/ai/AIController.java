@@ -1,6 +1,7 @@
 package com.triplog.domain.ai;
 
 import com.triplog.dto.*;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,6 +20,10 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/trips/{tripId}/ai")
 @RequiredArgsConstructor
+@Tag(
+        name = "AI Services",
+        description = "AI 장소 추천 · 일정 추천 · 트립노트 생성 API"
+)
 public class AIController {
 
     private final AIService aiService;

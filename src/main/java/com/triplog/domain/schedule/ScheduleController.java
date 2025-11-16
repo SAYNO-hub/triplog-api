@@ -4,6 +4,7 @@ import com.triplog.dto.ScheduleAddRequest;
 import com.triplog.dto.ScheduleBatchRequest;
 import com.triplog.dto.ScheduleResponseDto;
 import com.triplog.dto.ScheduleUpdateRequest;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,10 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/trips/{tripId}/schedules")
 @RequiredArgsConstructor
+@Tag(
+        name = "Schedules",
+        description = "일정 조회 · 생성 · 수정 · 삭제 API"
+)
 public class ScheduleController {
 
     private final ScheduleService scheduleService;

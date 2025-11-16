@@ -3,6 +3,7 @@ package com.triplog.domain.trip;
 import com.triplog.dto.TripCreateRequest;
 import com.triplog.dto.TripResponseDto;
 import com.triplog.dto.TripUpdateRequest;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,10 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/trips")
 @RequiredArgsConstructor
+@Tag(
+        name = "Trips",
+        description = "여행 생성 · 조회 · 삭제 API"
+)
 public class TripController {
 
     private final TripService tripService;

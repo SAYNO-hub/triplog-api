@@ -2,6 +2,7 @@ package com.triplog.domain.wishlist;
 
 import com.triplog.dto.WishlistAddRequest;
 import com.triplog.dto.WishlistResponseDto;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,10 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/trips/{tripId}/wishlist")
 @RequiredArgsConstructor
+@Tag(
+        name = "Wishlist",
+        description = "위시리스트 조회 · 추가 · 삭제 API"
+)
 public class WishlistController {
 
     private final WishlistService wishlistService;
