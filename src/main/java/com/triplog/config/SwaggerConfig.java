@@ -79,8 +79,11 @@ public class SwaggerConfig {
     public GroupedOpenApi authGroup() {
         return GroupedOpenApi.builder()
                 .group("auth")
-                .displayName("Auth API")
-                .pathsToMatch("/api/auth/**")
+                .displayName("Auth & User API")
+                .pathsToMatch(
+                        "/api/auth/**",   // 로그인/회원가입/이메일/패스워드
+                        "/api/user/**"    // 계정 관리(탈퇴, 비번 변경 등)
+                )
                 .build();
     }
 
