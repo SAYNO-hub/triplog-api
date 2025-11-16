@@ -1,6 +1,7 @@
 package com.triplog.domain.place;
 
 import com.triplog.dto.PlaceDetailResponseDto;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,10 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/places")
 @RequiredArgsConstructor
+@Tag(
+        name = "Places",
+        description = "여행 장소 검색 · 조회 API"
+)
 public class PlaceController {
 
     private final PlaceService placeService;

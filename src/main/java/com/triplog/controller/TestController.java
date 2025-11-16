@@ -1,5 +1,6 @@
 package com.triplog.controller;
 
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -11,6 +12,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/api/test")
+@Tag(name = "Test API", description = "테스트 용도 API")
 public class TestController {
 
     @GetMapping("/hello")
