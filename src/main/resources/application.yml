@@ -2,8 +2,9 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     display-request-duration: true
-    operations-sorter: method
     tags-sorter: alpha
+    operations-sorter: alpha
+    groups-order: desc
 
 oauth:
   kakao:

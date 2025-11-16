@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,17 +28,15 @@ public class SwaggerConfig {
     @Bean
     public OpenAPI triplogOpenAPI() {
         return new OpenAPI()
-                // 기본 API 정보
                 .info(new Info()
                         .title("TripLog API")
-                        .version("1.0.0")
+                        .version("3.0.0")
                         .description("스마트 여행 도우미 API 문서")
                         .contact(new Contact()
                                 .name("TripLog Team")
                                 .email("support@triplog.com")
                         )
                 )
-                // 서버 정보
                 .servers(List.of(
                         new Server()
                                 .url(prodServerUrl)
@@ -56,5 +55,77 @@ public class SwaggerConfig {
                                         .bearerFormat("JWT")
                         )
                 );
+    }
+
+    @Bean
+    public GroupedOpenApi allGroup() {
+        return GroupedOpenApi.builder()
+                .group("all")
+                .displayName("[All API]")
+                .pathsToMatch("/api/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi aiGroup() {
+        return GroupedOpenApi.builder()
+                .group("ai")
+                .displayName("AI API")
+                .pathsToMatch("/api/trips/*/ai/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi authGroup() {
+        return GroupedOpenApi.builder()
+                .group("auth")
+                .displayName("Auth API")
+                .pathsToMatch("/api/auth/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi placeGroup() {
+        return GroupedOpenApi.builder()
+                .group("place")
+                .displayName("Place API")
+                .pathsToMatch("/api/places/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi scheduleGroup() {
+        return GroupedOpenApi.builder()
+                .group("schedule")
+                .displayName("Schedule API")
+                .pathsToMatch("/api/trips/*/schedules/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi testGroup() {
+        return GroupedOpenApi.builder()
+                .group("test")
+                .displayName("Test API")
+                .pathsToMatch("/api/test/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi tripGroup() {
+        return GroupedOpenApi.builder()
+                .group("trip")
+                .displayName("Trip API")
+                .pathsToMatch("/api/trips/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi wishlistGroup() {
+        return GroupedOpenApi.builder()
+                .group("wishlist")
+                .displayName("Wishlist API")
+                .pathsToMatch("/api/trips/*/wishlist/**")
+                .build();
     }
 }
