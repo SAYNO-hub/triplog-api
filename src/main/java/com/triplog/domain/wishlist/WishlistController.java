@@ -8,15 +8,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.format.DateTimeFormatter;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trip/{tripId}/wishlist")
+@RequestMapping("/api/trips/{tripId}/wishlist")
 @RequiredArgsConstructor
 public class WishlistController {
 
@@ -24,7 +21,7 @@ public class WishlistController {
 
     /**
      * 위시리스트 조회
-     * GET /api/trip/{tripId}/wishlist
+     * GET /api/trips/{tripId}/wishlist
      */
     @GetMapping
     public ResponseEntity<List<WishlistResponseDto>> getWishlistItems(
@@ -43,7 +40,7 @@ public class WishlistController {
 
     /**
      * 위시리스트 추가
-     * POST /api/trip/{tripId}/wishlist
+     * POST /api/trips/{tripId}/wishlist
      */
     @PostMapping
     public ResponseEntity<WishlistResponseDto> addWishlistItem(
@@ -71,7 +68,7 @@ public class WishlistController {
 
     /**
      * 위시리스트 삭제
-     * DELETE /api/trip/{tripId}/wishlist/{wishlistId}
+     * DELETE /api/trips/{tripId}/wishlist/{wishlistId}
      */
     @DeleteMapping("/{wishlistId}")
     public ResponseEntity<Void> removeWishlistItem(
