@@ -1,10 +1,6 @@
 package com.triplog.domain.ai;
 
-import com.triplog.dto.AIConversationStartRequest;
-import com.triplog.dto.AIScheduleRecommendRequest;
-import com.triplog.dto.AITripnoteRequest;
-import com.triplog.dto.PlaceRecommendationRequest;
-import com.triplog.dto.RecommendedPlaceDto;
+import com.triplog.dto.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,11 +14,10 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trip/{tripId}/ai")
+@RequestMapping("/api/trips/{tripId}/ai")
 @RequiredArgsConstructor
 public class AIController {
 
@@ -30,7 +25,7 @@ public class AIController {
 
     /**
      * AI 대화 시작
-     * POST /api/trip/{tripId}/ai/conversations
+     * POST /api/trips/{tripId}/ai/conversations
      */
     @PostMapping("/conversations")
     public ResponseEntity<Map<String, Object>> startConversation(
@@ -65,7 +60,7 @@ public class AIController {
 
     /**
      * 사용자 메시지 전송 및 AI 응답 (SSE 스트리밍)
-     * GET /api/trip/{tripId}/ai/conversations/{conversationId}/stream
+     * GET /api/trips/{tripId}/ai/conversations/{conversationId}/stream
      */
     @GetMapping(value = "/conversations/{conversationId}/stream",
                produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -114,7 +109,7 @@ public class AIController {
 
     /**
      * 대화 메시지 목록 조회
-     * GET /api/trip/{tripId}/ai/conversations/{conversationId}/messages
+     * GET /api/trips/{tripId}/ai/conversations/{conversationId}/messages
      */
     @GetMapping("/conversations/{conversationId}/messages")
     public ResponseEntity<Map<String, Object>> getMessages(
@@ -143,9 +138,9 @@ public class AIController {
 
     /**
      * AI 일정 확정 (Schedule에 저장)
-     * POST /api/trip/{tripId}/ai/conversations/{conversationId}/apply-schedule
+     * POST /api/trips/{tripId}/ai/conversations/{conversationId}/apply-schedules
      */
-    @PostMapping("/conversations/{conversationId}/apply-schedule")
+    @PostMapping("/conversations/{conversationId}/apply-schedules")
     public ResponseEntity<Map<String, Object>> applySchedule(
         @PathVariable Long tripId,
         @PathVariable Long conversationId
@@ -163,9 +158,9 @@ public class AIController {
 
     /**
      * AI 일정 추천 요청 (raw)
-     * POST /api/trip/{tripId}/ai/recommend-schedule
+     * POST /api/trips/{tripId}/ai/recommend-schedules
      */
-    @PostMapping("/recommend-schedule")
+    @PostMapping("/recommend-schedules")
     public ResponseEntity<Map<String, Object>> recommendSchedule(
         @PathVariable Long tripId,
         @RequestBody AIScheduleRecommendRequest request
@@ -185,7 +180,7 @@ public class AIController {
 
     /**
      * AI 장소 추천
-     * POST /api/trip/{tripId}/ai/recommend-places
+     * POST /api/trips/{tripId}/ai/recommend-places
      */
     @PostMapping("/recommend-places")
     public ResponseEntity<List<RecommendedPlaceDto>> recommendPlaces(
@@ -203,7 +198,7 @@ public class AIController {
 
     /**
      * AI 트립노트 생성 요청 (비동기)
-     * POST /api/trip/{tripId}/ai/tripnote
+     * POST /api/trips/{tripId}/ai/tripnote
      */
     @PostMapping("/tripnote")
     public ResponseEntity<Map<String, Object>> createTripnote(

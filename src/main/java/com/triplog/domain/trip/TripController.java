@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trip")
+@RequestMapping("/api/trips")
 @RequiredArgsConstructor
 public class TripController {
 
@@ -24,7 +24,7 @@ public class TripController {
 
     /**
      * 여행 생성
-     * POST /api/trip
+     * POST /api/trips
      */
     @PostMapping
     public ResponseEntity<Map<String, Object>> createTrip(
@@ -46,7 +46,7 @@ public class TripController {
 
     /**
      * 내 여행 목록 조회
-     * GET /api/trip
+     * GET /api/trips
      */
     @GetMapping
     public ResponseEntity<List<TripResponseDto>> getMyTrips(
@@ -65,7 +65,7 @@ public class TripController {
 
     /**
      * 여행 상세 조회
-     * GET /api/trip/{tripId}
+     * GET /api/trips/{tripId}
      */
     @GetMapping("/{tripId}")
     public ResponseEntity<TripResponseDto> getTripById(
@@ -81,7 +81,7 @@ public class TripController {
 
     /**
      * 여행 수정
-     * PATCH /api/trip/{tripId}
+     * PATCH /api/trips/{tripId}
      */
     @PatchMapping("/{tripId}")
     public ResponseEntity<Map<String, Object>> updateTrip(
@@ -102,7 +102,7 @@ public class TripController {
 
     /**
      * 여행 삭제
-     * DELETE /api/trip/{tripId}
+     * DELETE /api/trips/{tripId}
      */
     @DeleteMapping("/{tripId}")
     public ResponseEntity<Void> deleteTrip(

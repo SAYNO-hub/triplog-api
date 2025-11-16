@@ -1,6 +1,9 @@
 package com.triplog.domain.schedule;
 
-import com.triplog.dto.*;
+import com.triplog.dto.ScheduleAddRequest;
+import com.triplog.dto.ScheduleBatchRequest;
+import com.triplog.dto.ScheduleResponseDto;
+import com.triplog.dto.ScheduleUpdateRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -15,7 +18,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trip/{tripId}/schedules")
+@RequestMapping("/api/trips/{tripId}/schedules")
 @RequiredArgsConstructor
 public class ScheduleController {
 
@@ -23,7 +26,7 @@ public class ScheduleController {
 
     /**
      * 일정 조회
-     * GET /api/trip/{tripId}/schedules
+     * GET /api/trips/{tripId}/schedules
      */
     @GetMapping
     public ResponseEntity<List<ScheduleResponseDto>> getScheduleItems(
@@ -42,7 +45,7 @@ public class ScheduleController {
 
     /**
      * 일정 추가 (단일)
-     * POST /api/trip/{tripId}/schedules
+     * POST /api/trips/{tripId}/schedules
      */
     @PostMapping
     public ResponseEntity<Map<String, Object>> addScheduleItem(
@@ -73,7 +76,7 @@ public class ScheduleController {
 
     /**
      * 일정 일괄 추가
-     * POST /api/trip/{tripId}/schedules/batch
+     * POST /api/trips/{tripId}/schedules/batch
      */
     @PostMapping("/batch")
     public ResponseEntity<List<Map<String, Object>>> batchAddScheduleItems(
@@ -108,7 +111,7 @@ public class ScheduleController {
 
     /**
      * 일정 수정
-     * PATCH /api/trip/{tripId}/schedules/{scheduleId}
+     * PATCH /api/trips/{tripId}/schedules/{scheduleId}
      */
     @PatchMapping("/{scheduleId}")
     public ResponseEntity<Map<String, Object>> updateScheduleItem(
@@ -137,7 +140,7 @@ public class ScheduleController {
 
     /**
      * 일정 삭제
-     * DELETE /api/trip/{tripId}/schedules/{scheduleId}
+     * DELETE /api/trips/{tripId}/schedules/{scheduleId}
      */
     @DeleteMapping("/{scheduleId}")
     public ResponseEntity<Void> removeScheduleItem(
