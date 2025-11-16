@@ -5,15 +5,16 @@ import com.triplog.domain.auth.service.AuthService;
 import com.triplog.domain.email.service.MagicLinkService;
 import com.triplog.domain.user.docs.UserApiDocs;
 import com.triplog.domain.user.service.UserService;
+import com.triplog.dto.user.MyProfileResponseDto;
+import com.triplog.dto.user.NicknameUpdateRequestDto;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 사용자 계정(User Account) 관련 REST 컨트롤러
@@ -22,11 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
  * 담당 기능:
  * - 로그인된 사용자의 비밀번호 변경(확정 전) 링크 요청
  * - 로그인된 사용자의 계정 탈퇴(Soft Delete)
+ * - 로그인된 사용자의 기본 정보 조회
+ * - 로그인된 사용자의 닉네임 변경
  */
 @RestController
 @RequiredArgsConstructor
 @UserApiDocs.UserAccountTag
-@RequestMapping("/api/user")
+@RequestMapping("/api/users")
+@SecurityRequirement(name = "bearerAuth")
 public class UserController  {
 
     private final MagicLinkService magicLinkService;
@@ -81,6 +85,37 @@ public class UserController  {
         userService.deleteUserByEmail(email);
         authService.logout(httpResponse); // 쿠키 삭제 (로그아웃 효과)
 
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 내 정보 조회
+     * GET /api/users/me
+     *
+     * - 현재 로그인된 사용자의 프로필 정보를 반환
+     */
+    @GetMapping("/me")
+    @UserApiDocs.GetMyProfile
+    public ResponseEntity<MyProfileResponseDto> getMyProfile(Authentication authentication) {
+        String email = (String) authentication.getPrincipal();
+        MyProfileResponseDto profile = userService.getMyProfile(email);
+        return ResponseEntity.ok(profile);
+    }
+
+    /**
+     * 닉네임 변경
+     * PATCH /api/users/me/nickname
+     *
+     * - 현재 로그인된 사용자의 닉네임을 변경
+     */
+    @PatchMapping("/me/nickname")
+    @UserApiDocs.UpdateNickname
+    public ResponseEntity<Void> updateNickname(
+            Authentication authentication,
+            @Valid @RequestBody NicknameUpdateRequestDto request
+    ) {
+        String email = (String) authentication.getPrincipal();
+        userService.updateNickname(email, request.getNickname());
         return ResponseEntity.noContent().build();
     }
 }

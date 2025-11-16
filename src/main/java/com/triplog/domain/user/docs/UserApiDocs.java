@@ -2,6 +2,7 @@ package com.triplog.domain.user.docs;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.lang.annotation.Documented;
@@ -62,4 +63,31 @@ public final class UserApiDocs {
             )
     )
     public @interface DeleteAccount {}
+
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
+    @Operation(
+            summary = "내 정보 조회",
+            description = "현재 로그인된 사용자의 프로필 정보를 조회합니다."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공"),
+            @ApiResponse(responseCode = "401", description = "인증 실패")
+    })
+    public @interface GetMyProfile {}
+
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
+    @Operation(
+            summary = "닉네임 변경",
+            description = "현재 로그인된 사용자의 닉네임을 변경합니다."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "변경 성공"),
+            @ApiResponse(responseCode = "400", description = "유효하지 않은 닉네임"),
+            @ApiResponse(responseCode = "401", description = "인증 실패")
+    })
+    public @interface UpdateNickname {}
 }
