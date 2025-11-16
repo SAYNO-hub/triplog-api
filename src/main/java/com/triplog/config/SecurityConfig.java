@@ -30,6 +30,9 @@ public class SecurityConfig {
     @Value("${frontend.server.prod}")
     private String prodFrontendBaseUrl;
 
+    @Value("${swagger.server.local}")
+    private String localServerUrl;
+
     @Value("${swagger.server.prod}")
     private String prodServerUrl;
 
@@ -54,6 +57,7 @@ public class SecurityConfig {
                 c.setAllowedOriginPatterns(List.of(
                         localFrontendBaseUrl,         // 로컬 Next.js
                         prodFrontendBaseUrl,          // 운영 Vercel 프론트
+                        localServerUrl,
                         prodServerUrl                 // Swagger UI (triplog-api.shop) 에서 호출할 때
                 ));
                 c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
