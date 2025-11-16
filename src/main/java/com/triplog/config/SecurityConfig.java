@@ -24,8 +24,14 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    @Value("${frontend.default-base-url}")
-    private String defaultFrontendBaseUrl;
+    @Value("${frontend.server.local}")
+    private String localFrontendBaseUrl;
+
+    @Value("${frontend.server.prod}")
+    private String prodFrontendBaseUrl;
+
+    @Value("${swagger.server.prod}")
+    private String prodServerUrl;
 
     private final JweProvider jweProvider;
 
@@ -45,7 +51,11 @@ public class SecurityConfig {
             // CORS (프론트 포트 맞춰서 추가 가능, 기본 3000 으로 설정)
             .cors(cors -> cors.configurationSource(req -> {
                 CorsConfiguration c = new CorsConfiguration();
-                c.setAllowedOrigins(List.of(defaultFrontendBaseUrl));
+                c.setAllowedOriginPatterns(List.of(
+                        localFrontendBaseUrl,         // 로컬 Next.js
+                        prodFrontendBaseUrl,          // 운영 Vercel 프론트
+                        prodServerUrl                 // Swagger UI (triplog-api.shop) 에서 호출할 때
+                ));
                 c.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
                 c.setAllowedHeaders(List.of("*"));
                 c.setExposedHeaders(List.of("Authorization", "Content-Disposition")); // 프론트에서 토큰/파일명 헤더 읽기 허용
