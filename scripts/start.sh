@@ -1,6 +1,8 @@
 echo "Copying .env"
 cp /home/ubuntu/app/.env /home/ubuntu/triplog/.env
 sudo chmod -R 777 /home/ubuntu/triplog
+sudo chown -R ubuntu:ubuntu /home/ubuntu/triplog/.gradle
+sudo chmod -R 775 /home/ubuntu/triplog/.gradle
 
 cd /home/ubuntu/triplog
 
