@@ -1,11 +1,14 @@
 package com.triplog.domain.ai;
 
 import com.triplog.dto.AIConversationStartRequest;
+import com.triplog.dto.AIScheduleRecommendRequest;
+import com.triplog.dto.AITripnoteRequest;
 import com.triplog.dto.PlaceRecommendationRequest;
 import com.triplog.dto.RecommendedPlaceDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -27,7 +30,7 @@ public class AIController {
 
     /**
      * AI 대화 시작
-     * POST /api/trips/{tripId}/ai/conversations
+     * POST /api/trip/{tripId}/ai/conversations
      */
     @PostMapping("/conversations")
     public ResponseEntity<Map<String, Object>> startConversation(
@@ -36,11 +39,8 @@ public class AIController {
     ) {
         log.info("AI 대화 시작: tripId={}", tripId);
 
-        // 선택된 위시리스트 ID 추출 및 변환
-        List<Long> selectedWishlistIds = request != null && request.getSelectedWishlistIds() != null ?
-            request.getSelectedWishlistIds().stream()
-                .map(Long::parseLong)
-                .collect(Collectors.toList()) : null;
+        // 선택된 위시리스트 ID 추출
+        List<Long> selectedWishlistIds = request != null ? request.getSelectedWishlistIds() : null;
 
         AIConversation conversation = aiService.startConversation(tripId, selectedWishlistIds);
 
@@ -60,12 +60,12 @@ public class AIController {
             response.put("initialMessage", null);
         }
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
      * 사용자 메시지 전송 및 AI 응답 (SSE 스트리밍)
-     * GET /api/trips/{tripId}/ai/conversations/{conversationId}/stream
+     * GET /api/trip/{tripId}/ai/conversations/{conversationId}/stream
      */
     @GetMapping(value = "/conversations/{conversationId}/stream",
                produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -114,7 +114,7 @@ public class AIController {
 
     /**
      * 대화 메시지 목록 조회
-     * GET /api/trips/{tripId}/ai/conversations/{conversationId}/messages
+     * GET /api/trip/{tripId}/ai/conversations/{conversationId}/messages
      */
     @GetMapping("/conversations/{conversationId}/messages")
     public ResponseEntity<Map<String, Object>> getMessages(
@@ -142,8 +142,50 @@ public class AIController {
     }
 
     /**
+     * AI 일정 확정 (Schedule에 저장)
+     * POST /api/trip/{tripId}/ai/conversations/{conversationId}/apply-schedule
+     */
+    @PostMapping("/conversations/{conversationId}/apply-schedule")
+    public ResponseEntity<Map<String, Object>> applySchedule(
+        @PathVariable Long tripId,
+        @PathVariable Long conversationId
+    ) {
+        log.info("AI 일정 확정: tripId={}, conversationId={}", tripId, conversationId);
+
+        aiService.applySchedule(conversationId);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("conversationId", conversationId);
+        response.put("message", "일정이 확정되었습니다");
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    /**
+     * AI 일정 추천 요청 (raw)
+     * POST /api/trip/{tripId}/ai/recommend-schedule
+     */
+    @PostMapping("/recommend-schedule")
+    public ResponseEntity<Map<String, Object>> recommendSchedule(
+        @PathVariable Long tripId,
+        @RequestBody AIScheduleRecommendRequest request
+    ) {
+        log.info("AI 일정 추천 요청: tripId={}, wishlistIds={}, prompt={}",
+            tripId, request.getWishlistIds(), request.getPrompt());
+
+        // AI 일정 추천 서비스 호출
+        Map<String, Object> response = aiService.recommendSchedule(
+            tripId,
+            request.getWishlistIds(),
+            request.getPrompt()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    /**
      * AI 장소 추천
-     * POST /api/trips/{tripId}/ai/recommend-places
+     * POST /api/trip/{tripId}/ai/recommend-places
      */
     @PostMapping("/recommend-places")
     public ResponseEntity<List<RecommendedPlaceDto>> recommendPlaces(
@@ -157,6 +199,25 @@ public class AIController {
             aiService.recommendPlaces(request.getLocation(), request.getCount());
 
         return ResponseEntity.ok(recommendations);
+    }
+
+    /**
+     * AI 트립노트 생성 요청 (비동기)
+     * POST /api/trip/{tripId}/ai/tripnote
+     */
+    @PostMapping("/tripnote")
+    public ResponseEntity<Map<String, Object>> createTripnote(
+        @PathVariable Long tripId,
+        @RequestBody AITripnoteRequest request
+    ) {
+        log.info("AI 트립노트 생성 요청: tripId={}, date={}, scheduleIds={}, photoIds={}",
+            tripId, request.getDate(), request.getScheduleIds(), request.getPhotoIds());
+
+        // TODO: AI 트립노트 생성 로직 구현
+        Map<String, Object> response = new HashMap<>();
+        response.put("jobKey", "job-" + System.currentTimeMillis());
+
+        return ResponseEntity.status(202).body(response);
     }
 
 }

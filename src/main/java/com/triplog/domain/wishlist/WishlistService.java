@@ -39,9 +39,25 @@ public class WishlistService {
      * 위시리스트 추가
      */
     @Transactional
-    public WishlistItem addWishlistItem(Long tripId, Long placeId, String userMemo, Boolean isAiSuggested) {
+    public WishlistItem addWishlistItem(Long tripId, String kakaoPlaceId, String name, String category,
+                                        String address, java.math.BigDecimal lat, java.math.BigDecimal lng, String imageUrl, String phone) {
         Trip trip = getTripById(tripId);
-        Place place = getPlaceById(placeId);
+
+        // Place 찾거나 생성
+        Place place = placeRepository.findByExternalPlaceId(kakaoPlaceId)
+            .orElseGet(() -> {
+                Place newPlace = Place.builder()
+                    .externalPlaceId(kakaoPlaceId)
+                    .placeName(name)
+                    .category(category)
+                    .address(address)
+                    .latitude(lat)
+                    .longitude(lng)
+                    .photoUrl(imageUrl)
+                    .phone(phone)
+                    .build();
+                return placeRepository.save(newPlace);
+            });
 
         // 중복 체크
         if (wishlistItemRepository.existsByTripAndPlace(trip, place)) {
@@ -51,8 +67,7 @@ public class WishlistService {
         WishlistItem wishlistItem = WishlistItem.builder()
             .trip(trip)
             .place(place)
-            .userMemo(userMemo)
-            .isAiSuggested(isAiSuggested != null ? isAiSuggested : false)
+            .isAiSuggested(false)
             .isScheduled(false)
             .build();
 
@@ -82,6 +97,40 @@ public class WishlistService {
         WishlistItem wishlistItem = getWishlistItemById(wishlistItemId);
         wishlistItem.updateMemo(memo);
         return wishlistItem;
+    }
+
+    /**
+     * 오늘 포함 선택
+     */
+    @Transactional
+    public WishlistItem selectForToday(Long wishlistItemId) {
+        WishlistItem wishlistItem = getWishlistItemById(wishlistItemId);
+
+        // 이미 일정에 추가된 경우 선택 불가
+        if (wishlistItem.getIsScheduled()) {
+            throw new IllegalStateException("이미 일정에 추가된 장소입니다");
+        }
+
+        wishlistItem.selectForToday();
+        return wishlistItem;
+    }
+
+    /**
+     * 오늘 포함 선택 해제
+     */
+    @Transactional
+    public WishlistItem unselectForToday(Long wishlistItemId) {
+        WishlistItem wishlistItem = getWishlistItemById(wishlistItemId);
+        wishlistItem.unselectForToday();
+        return wishlistItem;
+    }
+
+    /**
+     * 오늘 포함 선택된 항목 조회
+     */
+    public List<WishlistItem> getSelectedForToday(Long tripId) {
+        Trip trip = getTripById(tripId);
+        return wishlistItemRepository.findByTripAndIsSelectedForToday(trip, true);
     }
 
     /**

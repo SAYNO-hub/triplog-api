@@ -47,7 +47,8 @@ public class AIService {
         if (selectedWishlistItemIds != null && !selectedWishlistItemIds.isEmpty()) {
             wishlistItems = wishlistItemRepository.findAllById(selectedWishlistItemIds);
         } else {
-            wishlistItems = wishlistItemRepository.findByTripOrderByCreatedAtDesc(trip);
+            // "오늘 포함" 선택된 항목만 가져오기
+            wishlistItems = wishlistItemRepository.findByTripAndIsSelectedForToday(trip, true);
         }
 
         // 컨텍스트 생성
@@ -77,10 +78,6 @@ public class AIService {
 
     /**
      * 사용자 메시지 처리 및 AI 응답 생성 (스트리밍)
-     * TODO: 완전한 스트리밍 구현 필요
-     * - OpenAI 청크 파싱 및 버퍼링
-     * - JSON 추출 로직
-     * - 에러 핸들링 및 타임아웃 처리
      */
     @Transactional
     public void processUserMessage(Long conversationId, String userMessage,
@@ -92,33 +89,70 @@ public class AIService {
         // 사용자 메시지 저장
         saveUserMessage(conversation, userMessage);
 
-        // TODO: 대화 히스토리 조회 및 컨텍스트 구성
+        // 대화 히스토리 조회
+        List<AIMessage> history = getMessages(conversationId);
 
-        // TODO: AI 프롬프트 생성
-        String systemPrompt = buildSystemPrompt(trip, conversation.getContext());
-        // String userPrompt = buildUserPrompt(...);
+        // OpenAI 메시지 형식으로 변환
+        List<Map<String, String>> messages = buildMessagesFromHistory(trip, conversation.getContext(), history);
 
-        // TODO: OpenAI 스트리밍 호출
-        // - 청크 단위로 응답 받기
-        // - JSON 파싱 (중간에 잘린 JSON 처리)
-        // - 실시간으로 프론트에 전송
+        // AI 응답 저장용 버퍼
+        StringBuilder responseBuffer = new StringBuilder();
+        StringBuilder jsonBuffer = new StringBuilder();
 
-        // 임시: 간단한 응답만 전송
-        String tempResponse = "안녕하세요! AI 스트리밍 기능을 구현 중입니다.";
+        // OpenAI 스트리밍 호출
+        openAIClient.streamChatCompletion(
+            messages,
+            (chunk) -> {
+                try {
+                    // JSON 파싱
+                    String content = parseChunkContent(chunk);
+                    if (content != null && !content.isEmpty()) {
+                        responseBuffer.append(content);
 
-        saveAIMessage(conversation, tempResponse, null);
+                        // 텍스트 청크 전송
+                        onEvent.accept(Map.of(
+                            "type", "text_chunk",
+                            "data", content
+                        ));
 
-        onEvent.accept(Map.of(
-            "type", "text_chunk",
-            "data", tempResponse
-        ));
+                        // JSON 데이터 추출 시도
+                        if (content.contains("{") || content.contains("}")) {
+                            jsonBuffer.append(content);
+                        }
+                    }
+                } catch (Exception e) {
+                    log.error("청크 처리 실패", e);
+                }
+            },
+            (status) -> {
+                try {
+                    String fullResponse = responseBuffer.toString();
 
-        onEvent.accept(Map.of(
-            "type", "completed",
-            "data", Map.of("message", "응답 완료")
-        ));
+                    // JSON 장소 정보 추출
+                    Map<String, Object> structuredData = extractStructuredData(jsonBuffer.toString());
 
-        log.info("AI 스트리밍 구현 중 - 임시 응답 전송");
+                    // AI 응답 저장
+                    saveAIMessage(conversation, fullResponse, structuredData);
+
+                    // 완료 이벤트 전송
+                    onEvent.accept(Map.of(
+                        "type", "completed",
+                        "data", Map.of(
+                            "message", "응답 완료",
+                            "hasStructuredData", structuredData != null
+                        )
+                    ));
+
+                    log.info("AI 스트리밍 완료: conversationId={}, length={}", conversationId, fullResponse.length());
+                } catch (Exception e) {
+                    log.error("완료 처리 실패", e);
+                    onEvent.accept(Map.of(
+                        "type", "error",
+                        "data", Map.of("message", "응답 처리 중 오류 발생")
+                    ));
+                }
+            }
+        );
     }
 
     /**
@@ -251,6 +285,122 @@ public class AIService {
     }
 
     /**
+     * AI 일정 추천 (위시리스트 기반 스케줄 생성)
+     * 외부 API 호출만 수행하므로 트랜잭션 불필요
+     */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public Map<String, Object> recommendSchedule(Long tripId, List<Long> wishlistIds, String prompt) {
+        // 1. 여행 정보 조회
+        Trip trip = getTripById(tripId);
+
+        // 2. 위시리스트 항목 조회
+        List<WishlistItem> wishlistItems = wishlistItemRepository.findAllById(wishlistIds);
+
+        if (wishlistItems.isEmpty()) {
+            throw new IllegalArgumentException("선택된 위시리스트 항목이 없습니다");
+        }
+
+        // 3. 위시리스트 장소 정보 포맷팅
+        StringBuilder placesInfo = new StringBuilder();
+        for (int i = 0; i < wishlistItems.size(); i++) {
+            WishlistItem item = wishlistItems.get(i);
+            placesInfo.append(String.format("%d. %s (%s) - %s\n",
+                i + 1,
+                item.getPlace().getPlaceName(),
+                item.getPlace().getCategory(),
+                item.getPlace().getAddress()));
+        }
+
+        // 4. AI 프롬프트 생성
+        String systemPrompt = """
+            당신은 한국 여행 일정 최적화 전문가입니다.
+            사용자가 선택한 위시리스트 장소들을 바탕으로 효율적인 당일치기 일정을 추천해주세요.
+
+            응답 형식:
+            1. 먼저 전체 일정에 대한 간단한 설명을 작성하세요 (2-3문장)
+            2. 그 다음 시간순으로 각 장소를 방문하는 일정을 작성하세요
+            3. 마지막에 반드시 JSON 배열 형식으로 상세 일정을 작성하세요
+
+            JSON 형식:
+            [
+              {
+                "visitOrder": 1,
+                "placeId": 장소ID,
+                "placeName": "장소명",
+                "arrivalTime": "09:00",
+                "durationMinutes": 120,
+                "aiComment": "추천 이유 또는 팁"
+              }
+            ]
+
+            규칙:
+            - 당일치기 여행이므로 09:00-21:00 사이에 모든 일정 배치
+            - 동선을 고려하여 효율적인 순서로 배치
+            - 각 장소별 적절한 체류 시간 할당 (관광지 90-120분, 식당 60-90분, 카페 30-60분)
+            - 이동 시간도 고려하여 현실적인 일정 구성
+            - 점심/저녁 시간대(12:00-13:30, 18:00-19:30)에는 식당 배치
+            - 사용자의 요구사항을 최대한 반영
+
+            주의: JSON 배열은 반드시 포함되어야 하며, placeId는 제공된 장소 목록의 ID를 정확히 사용하세요.
+            """;
+
+        String userPrompt = String.format("""
+            여행 정보:
+            - 제목: %s
+            - 날짜: %s (당일치기)
+            %s
+
+            선택된 장소:
+            %s
+
+            사용자 요구사항:
+            %s
+
+            위 장소들을 방문하는 최적의 일정을 추천해주세요.
+            """,
+            trip.getTitle(),
+            trip.getTravelDate().toString(),
+            trip.getDestination() != null && !trip.getDestination().isEmpty()
+                ? "- 목적지: " + trip.getDestination() : "",
+            placesInfo.toString(),
+            prompt != null && !prompt.isEmpty() ? prompt : "효율적이고 즐거운 일정으로 추천해주세요"
+        );
+
+        // 5. OpenAI 호출
+        String aiResponse = openAIClient.chatCompletion(systemPrompt, userPrompt);
+
+        if (aiResponse == null || aiResponse.trim().isEmpty()) {
+            log.error("OpenAI API 응답 없음");
+            throw new RuntimeException("AI 일정 추천에 실패했습니다");
+        }
+
+        log.info("AI 일정 추천 응답: {}", aiResponse);
+
+        // 6. JSON 파싱
+        Map<String, Object> rawJson = new HashMap<>();
+        try {
+            String jsonArray = extractJsonArray(aiResponse);
+            if (jsonArray != null && !jsonArray.isEmpty()) {
+                List<Map<String, Object>> scheduleItems = objectMapper.readValue(jsonArray, List.class);
+                rawJson.put("scheduleItems", scheduleItems);
+            }
+        } catch (JsonProcessingException e) {
+            log.error("AI 응답 JSON 파싱 실패: {}", aiResponse, e);
+            // JSON 파싱 실패해도 rawText는 반환
+        }
+
+        // 7. 응답 생성
+        String itineraryRawId = "raw-" + System.currentTimeMillis();
+        Map<String, Object> response = new HashMap<>();
+        response.put("itineraryRawId", itineraryRawId);
+        response.put("rawText", aiResponse);
+        response.put("rawJson", rawJson);
+        response.put("used", false);
+
+        return response;
+    }
+
+    /**
      * JSON 배열 추출 (AI 응답에서 순수 JSON만 추출)
      */
     private String extractJsonArray(String text) {
@@ -349,11 +499,79 @@ public class AIService {
         );
     }
 
-    // TODO: 대화 히스토리를 포함한 사용자 프롬프트 생성
-    // private String buildUserPrompt(Trip trip, List<AIMessage> history, String userMessage) { ... }
+    /**
+     * 대화 히스토리를 OpenAI 메시지 형식으로 변환
+     */
+    private List<Map<String, String>> buildMessagesFromHistory(Trip trip, Map<String, Object> context,
+                                                                List<AIMessage> history) {
+        List<Map<String, String>> messages = new ArrayList<>();
 
-    // TODO: AI 응답에서 JSON 장소 정보 추출 (청크 분할 처리 필요)
-    // private Map<String, Object> parsePlace(String text) { ... }
+        // 시스템 프롬프트
+        String systemPrompt = buildSystemPrompt(trip, context);
+        messages.add(Map.of("role", "system", "content", systemPrompt));
+
+        // 대화 히스토리 (최근 10개만)
+        int startIndex = Math.max(0, history.size() - 10);
+        for (int i = startIndex; i < history.size(); i++) {
+            AIMessage msg = history.get(i);
+            String role = msg.getRole() == AIMessage.Role.USER ? "user" : "assistant";
+            messages.add(Map.of("role", role, "content", msg.getContent()));
+        }
+
+        return messages;
+    }
+
+    /**
+     * OpenAI 청크에서 실제 컨텐츠 추출
+     */
+    private String parseChunkContent(String chunk) {
+        try {
+            Map<String, Object> json = objectMapper.readValue(chunk, Map.class);
+            List<Map<String, Object>> choices = (List<Map<String, Object>>) json.get("choices");
+
+            if (choices != null && !choices.isEmpty()) {
+                Map<String, Object> delta = (Map<String, Object>) choices.get(0).get("delta");
+                if (delta != null && delta.containsKey("content")) {
+                    return (String) delta.get("content");
+                }
+            }
+        } catch (Exception e) {
+            log.debug("청크 파싱 실패 (정상일 수 있음): {}", chunk);
+        }
+        return null;
+    }
+
+    /**
+     * AI 응답에서 JSON 장소 정보 추출
+     */
+    private Map<String, Object> extractStructuredData(String text) {
+        try {
+            // JSON 배열 또는 객체 추출
+            String jsonText = extractJsonArray(text);
+            if (jsonText == null || jsonText.isEmpty()) {
+                return null;
+            }
+
+            // JSON 파싱 시도
+            Object parsed = objectMapper.readValue(jsonText, Object.class);
+
+            // List인 경우 (일정 배열)
+            if (parsed instanceof List) {
+                List<Map<String, Object>> scheduleItems = (List<Map<String, Object>>) parsed;
+                return Map.of("scheduleItems", scheduleItems);
+            }
+
+            // Map인 경우 (단일 객체)
+            if (parsed instanceof Map) {
+                return (Map<String, Object>) parsed;
+            }
+
+            return null;
+        } catch (Exception e) {
+            log.debug("구조화된 데이터 추출 실패: {}", e.getMessage());
+            return null;
+        }
+    }
 
     @Transactional
     public void saveUserMessage(AIConversation conversation, String content) {

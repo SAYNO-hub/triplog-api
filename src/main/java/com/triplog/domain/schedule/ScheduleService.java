@@ -26,14 +26,9 @@ public class ScheduleService {
     private final TripRepository tripRepository;
     private final PlaceRepository placeRepository;
 
-    public List<ScheduleItem> getScheduleItems(Long tripId, ScheduleItem.VisitStatus status) {
+    public List<ScheduleItem> getScheduleItems(Long tripId) {
         Trip trip = getTripById(tripId);
-
-        if (status == null) {
-            return scheduleItemRepository.findByTripOrderByVisitOrderAsc(trip);
-        }
-
-        return scheduleItemRepository.findByTripAndStatus(trip, status);
+        return scheduleItemRepository.findByTripOrderByVisitOrderAsc(trip);
     }
 
     @Transactional
@@ -150,36 +145,6 @@ public class ScheduleService {
             .ifPresent(WishlistItem::unmarkAsScheduled);
 
         scheduleItemRepository.delete(scheduleItem);
-    }
-
-    @Transactional
-    public ScheduleItem markAsVisited(Long scheduleItemId, Float rating, String memo) {
-        ScheduleItem scheduleItem = getScheduleItemById(scheduleItemId);
-        scheduleItem.markAsVisited(rating, memo);
-        return scheduleItem;
-    }
-
-    @Transactional
-    public ScheduleItem markAsSkipped(Long scheduleItemId) {
-        ScheduleItem scheduleItem = getScheduleItemById(scheduleItemId);
-        scheduleItem.markAsSkipped();
-        return scheduleItem;
-    }
-
-    public Map<String, Object> getScheduleStats(Long tripId) {
-        Trip trip = getTripById(tripId);
-
-        Long totalCount = scheduleItemRepository.countByTrip(trip);
-        Long visitedCount = (long) scheduleItemRepository.findByTripAndStatus(trip, ScheduleItem.VisitStatus.VISITED).size();
-        Long skippedCount = (long) scheduleItemRepository.findByTripAndStatus(trip, ScheduleItem.VisitStatus.SKIPPED).size();
-        Long plannedCount = totalCount - visitedCount - skippedCount;
-
-        return Map.of(
-            "total", totalCount,
-            "visited", visitedCount,
-            "skipped", skippedCount,
-            "planned", plannedCount
-        );
     }
 
     private Trip getTripById(Long tripId) {

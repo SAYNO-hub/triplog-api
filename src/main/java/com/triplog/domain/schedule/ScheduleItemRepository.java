@@ -13,8 +13,6 @@ public interface ScheduleItemRepository extends JpaRepository<ScheduleItem, Long
 
     List<ScheduleItem> findByTripOrderByVisitOrderAsc(Trip trip);
 
-    List<ScheduleItem> findByTripAndStatus(Trip trip, ScheduleItem.VisitStatus status);
-
     Optional<ScheduleItem> findByTripAndPlace(Trip trip, Place place);
 
     Optional<ScheduleItem> findByTripAndVisitOrder(Trip trip, Integer visitOrder);

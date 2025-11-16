@@ -42,6 +42,10 @@ public class WishlistItem {
 
     @Column(nullable = false)
     @Builder.Default
+    private Boolean isSelectedForToday = false;
+
+    @Column(nullable = false)
+    @Builder.Default
     private Boolean isScheduled = false;
 
     @CreatedDate
@@ -53,9 +57,20 @@ public class WishlistItem {
         this.userMemo = memo;
     }
 
+    // 오늘 포함 선택
+    public void selectForToday() {
+        this.isSelectedForToday = true;
+    }
+
+    // 오늘 포함 선택 해제
+    public void unselectForToday() {
+        this.isSelectedForToday = false;
+    }
+
     // 일정에 추가됨
     public void markAsScheduled() {
         this.isScheduled = true;
+        this.isSelectedForToday = false; // 일정 확정되면 선택 해제
     }
 
     // 일정에서 제거됨

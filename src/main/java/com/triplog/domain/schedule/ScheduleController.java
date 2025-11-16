@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @RestController
-@RequestMapping("/api/trip/{tripId}/schedule")
+@RequestMapping("/api/trip/{tripId}/schedules")
 @RequiredArgsConstructor
 public class ScheduleController {
 
@@ -23,7 +23,7 @@ public class ScheduleController {
 
     /**
      * 일정 조회
-     * GET /api/trips/{tripId}/schedule
+     * GET /api/trip/{tripId}/schedules
      */
     @GetMapping
     public ResponseEntity<List<ScheduleResponseDto>> getScheduleItems(
@@ -31,7 +31,7 @@ public class ScheduleController {
     ) {
         log.info("일정 조회: tripId={}", tripId);
 
-        List<ScheduleItem> items = scheduleService.getScheduleItems(tripId, null);
+        List<ScheduleItem> items = scheduleService.getScheduleItems(tripId);
 
         List<ScheduleResponseDto> response = items.stream()
             .map(ScheduleResponseDto::from)
@@ -42,7 +42,7 @@ public class ScheduleController {
 
     /**
      * 일정 추가 (단일)
-     * POST /api/trips/{tripId}/schedule
+     * POST /api/trip/{tripId}/schedules
      */
     @PostMapping
     public ResponseEntity<Map<String, Object>> addScheduleItem(
@@ -51,13 +51,12 @@ public class ScheduleController {
     ) {
         log.info("일정 추가: tripId={}, request={}", tripId, request);
 
-        Long placeId = Long.parseLong(request.getPlaceId());
         LocalTime arrivalTime = request.getArrivalTime() != null ?
             LocalTime.parse(request.getArrivalTime()) : null;
 
         ScheduleItem item = scheduleService.addScheduleItem(
             tripId,
-            placeId,
+            request.getPlaceId(),
             request.getVisitOrder(),
             arrivalTime,
             request.getDurationMinutes(),
@@ -65,7 +64,7 @@ public class ScheduleController {
         );
 
         Map<String, Object> response = new HashMap<>();
-        response.put("scheduleId", item.getId() != null ? item.getId().toString() : null);
+        response.put("scheduleId", item.getId());
         response.put("visitOrder", item.getVisitOrder());
         response.put("message", "일정에 추가되었습니다");
 
@@ -74,7 +73,7 @@ public class ScheduleController {
 
     /**
      * 일정 일괄 추가
-     * POST /api/trips/{tripId}/schedule/batch
+     * POST /api/trip/{tripId}/schedules/batch
      */
     @PostMapping("/batch")
     public ResponseEntity<List<Map<String, Object>>> batchAddScheduleItems(
@@ -96,11 +95,10 @@ public class ScheduleController {
         List<Map<String, Object>> response = scheduleItems.stream()
             .map(item -> {
                 Map<String, Object> map = new HashMap<>();
-                map.put("scheduleId", item.getId() != null ? item.getId().toString() : null);
+                map.put("scheduleId", item.getId());
                 map.put("date", item.getTrip().getTravelDate() != null ?
-                    item.getTrip().getTravelDate().toString() : request.getDate());
-                map.put("placeId", item.getPlace().getId() != null ?
-                    item.getPlace().getId().toString() : null);
+                    item.getTrip().getTravelDate() : request.getDate());
+                map.put("placeId", item.getPlace().getId());
                 return map;
             })
             .collect(Collectors.toList());
@@ -110,7 +108,7 @@ public class ScheduleController {
 
     /**
      * 일정 수정
-     * PATCH /api/trips/{tripId}/schedule/{scheduleId}
+     * PATCH /api/trip/{tripId}/schedules/{scheduleId}
      */
     @PatchMapping("/{scheduleId}")
     public ResponseEntity<Map<String, Object>> updateScheduleItem(
@@ -131,40 +129,15 @@ public class ScheduleController {
         );
 
         Map<String, Object> response = new HashMap<>();
-        response.put("scheduleId", item.getId() != null ? item.getId().toString() : null);
+        response.put("scheduleId", item.getId());
         response.put("message", "일정이 수정되었습니다");
 
         return ResponseEntity.ok(response);
     }
 
     /**
-     * 일정 순서 변경
-     * POST /api/trips/{tripId}/schedule/reorder
-     */
-    @PostMapping("/reorder")
-    public ResponseEntity<Map<String, Object>> reorderScheduleItems(
-        @PathVariable Long tripId,
-        @RequestBody ScheduleReorderRequest request
-    ) {
-        log.info("일정 순서 변경: tripId={}", tripId);
-
-        Map<Long, Integer> orderMap = new HashMap<>();
-        request.getOrders().forEach((key, value) -> {
-            Long scheduleItemId = Long.parseLong(key);
-            orderMap.put(scheduleItemId, value);
-        });
-
-        scheduleService.reorderScheduleItems(tripId, orderMap);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("message", "일정 순서가 변경되었습니다");
-
-        return ResponseEntity.ok(response);
-    }
-
-    /**
      * 일정 삭제
-     * DELETE /api/trips/{tripId}/schedule/{scheduleId}
+     * DELETE /api/trip/{tripId}/schedules/{scheduleId}
      */
     @DeleteMapping("/{scheduleId}")
     public ResponseEntity<Void> removeScheduleItem(
@@ -176,64 +149,5 @@ public class ScheduleController {
         scheduleService.removeScheduleItem(scheduleId);
 
         return ResponseEntity.noContent().build();
-    }
-
-    /**
-     * 방문 완료 처리
-     * POST /api/trips/{tripId}/schedule/{scheduleId}/visit
-     */
-    @PostMapping("/{scheduleId}/visit")
-    public ResponseEntity<Map<String, Object>> markAsVisited(
-        @PathVariable Long tripId,
-        @PathVariable Long scheduleId,
-        @RequestBody(required = false) ScheduleVisitRequest request
-    ) {
-        log.info("방문 완료 처리: tripId={}, scheduleId={}", tripId, scheduleId);
-
-        Float rating = request != null ? request.getRating() : null;
-        String memo = request != null ? request.getMemo() : null;
-
-        ScheduleItem item = scheduleService.markAsVisited(scheduleId, rating, memo);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("scheduleId", item.getId() != null ? item.getId().toString() : null);
-        response.put("message", "방문 완료 처리되었습니다");
-
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * 건너뛰기 처리
-     * POST /api/trips/{tripId}/schedule/{scheduleId}/skip
-     */
-    @PostMapping("/{scheduleId}/skip")
-    public ResponseEntity<Map<String, Object>> markAsSkipped(
-        @PathVariable Long tripId,
-        @PathVariable Long scheduleId
-    ) {
-        log.info("건너뛰기 처리: tripId={}, scheduleId={}", tripId, scheduleId);
-
-        ScheduleItem item = scheduleService.markAsSkipped(scheduleId);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("scheduleId", item.getId() != null ? item.getId().toString() : null);
-        response.put("message", "건너뛰기 처리되었습니다");
-
-        return ResponseEntity.ok(response);
-    }
-
-    /**
-     * 일정 통계
-     * GET /api/trips/{tripId}/schedule/stats
-     */
-    @GetMapping("/stats")
-    public ResponseEntity<Map<String, Object>> getScheduleStats(
-        @PathVariable Long tripId
-    ) {
-        log.info("일정 통계 조회: tripId={}", tripId);
-
-        Map<String, Object> stats = scheduleService.getScheduleStats(tripId);
-
-        return ResponseEntity.ok(stats);
     }
 }
