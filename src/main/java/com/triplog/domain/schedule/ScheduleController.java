@@ -22,7 +22,7 @@ import java.util.stream.Collectors;
 @Tag(name = "Schedule", description = "일정 관리 API")
 @Slf4j
 @RestController
-@RequestMapping("/api/trip/{tripId}/schedules")
+@RequestMapping("/api/trips/{tripId}/schedules")
 @RequiredArgsConstructor
 public class ScheduleController {
 

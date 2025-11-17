@@ -1,7 +1,7 @@
 package com.triplog.domain.trip;
 
-import com.triplog.domain.user.User;
-import com.triplog.domain.user.UserRepository;
+import com.triplog.domain.user.model.User;
+import com.triplog.domain.user.repository.UserRepository;
 import com.triplog.domain.trip.dto.TripCreateRequest;
 import com.triplog.domain.trip.dto.TripUpdateRequest;
 import lombok.RequiredArgsConstructor;

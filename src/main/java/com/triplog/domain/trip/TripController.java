@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 @Tag(name = "Trip", description = "여행 관리 API")
 @Slf4j
 @RestController
-@RequestMapping("/api/trip")
+@RequestMapping("/api/trips")
 @RequiredArgsConstructor
 public class TripController {
 

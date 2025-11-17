@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 @Tag(name = "Wishlist", description = "위시리스트 관리 API")
 @Slf4j
 @RestController
-@RequestMapping("/api/trip/{tripId}/wishlist")
+@RequestMapping("/api/trips/{tripId}/wishlist")
 @RequiredArgsConstructor
 public class WishlistController {
 

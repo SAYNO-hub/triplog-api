@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 @Tag(name = "AI", description = "AI 추천 및 대화 API (OpenAI GPT)")
 @Slf4j
 @RestController
-@RequestMapping("/api/trip/{tripId}/ai")
+@RequestMapping("/api/trips/{tripId}/ai")
 @RequiredArgsConstructor
 public class AIController {
 
