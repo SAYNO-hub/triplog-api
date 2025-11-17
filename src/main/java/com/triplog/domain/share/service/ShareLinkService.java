@@ -1,0 +1,135 @@
+package com.triplog.domain.share.service;
+
+import com.triplog.domain.photo.model.Photo;
+import com.triplog.domain.photo.repository.PhotoRepository;
+import com.triplog.domain.share.model.ShareLink;
+import com.triplog.domain.share.repository.ShareLinkRepository;
+import com.triplog.domain.tripnote.model.Tripnote;
+import com.triplog.domain.tripnote.repository.TripnoteRepository;
+import com.triplog.dto.photo.PhotoResponseDto;
+import com.triplog.dto.share.PublicTripnoteShareResponseDto;
+import com.triplog.dto.share.ShareLinkDto.CreateRequest;
+import com.triplog.dto.share.ShareLinkDto.ShareLinkResponse;
+import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.NoSuchElementException;
+
+import static com.triplog.utils.ShareLinkIdGenerator.generateShareLinkId;
+import static com.triplog.utils.ShareTokenGenerator.generateShareToken;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class ShareLinkService {
+
+    private final TripnoteRepository tripnoteRepository;
+    private final ShareLinkRepository shareLinkRepository;
+    private final PhotoRepository photoRepository;
+
+    @Value("${frontend.server.prod}")
+    private String prodFrontendBaseUrl;
+
+    @Value("${frontend.server.local}")
+    private String localFrontendBaseUrl;
+
+    // 현재 활성 프로필 (없으면 local 로 간주)
+    @Value("${spring.profiles.active:local}")
+    private String activeProfile;
+
+    /**
+     * 현재 실행 환경에 맞는 프론트엔드 base URL 선택
+     */
+    private String getFrontendBaseUrl() {
+        if (activeProfile.contains("prod")) {
+            return prodFrontendBaseUrl;
+        }
+        return localFrontendBaseUrl; // 기본은 로컬
+    }
+
+    /**
+     * 공유 링크 생성
+     */
+    public ShareLinkResponse createShareLink(Long userId, CreateRequest request) {
+
+        Tripnote note = tripnoteRepository.findById(request.getTripnoteId())
+                .orElseThrow(() -> new NoSuchElementException("트립노트를 찾을 수 없습니다."));
+
+        if (!note.isOwner(userId)) {
+            throw new IllegalArgumentException("본인의 트립노트만 공유할 수 있습니다.");
+        }
+
+        ShareLink link = ShareLink.create(
+                note,
+                note.getUser(),
+                generateShareLinkId(),
+                generateShareToken()
+        );
+        ShareLink saved = shareLinkRepository.save(link);
+
+        return ShareLinkResponse.from(saved, getFrontendBaseUrl());
+    }
+
+    /**
+     * 내 공유 링크 단건 조회
+     */
+    @Transactional(readOnly = true)
+    public ShareLinkResponse getMyShareLink(Long userId, String shareLinkId) {
+        ShareLink link = shareLinkRepository.findByShareLinkIdAndOwnerId(shareLinkId, userId)
+                .orElseThrow(() -> new NoSuchElementException("공유 링크를 찾을 수 없습니다."));
+
+        if (link.isExpired()) {
+            throw new IllegalStateException("만료된 공유 링크입니다.");
+        }
+
+        return ShareLinkResponse.from(link, getFrontendBaseUrl());
+    }
+
+    /**
+     * public 공유 페이지 조회
+     */
+    @Transactional(readOnly = true)
+    public PublicTripnoteShareResponseDto getPublicShare(String shareToken) {
+
+        ShareLink link = shareLinkRepository.findByShareToken(shareToken)
+                .orElseThrow(() -> new NoSuchElementException("유효하지 않은 공유 링크입니다."));
+
+        if (link.isExpired()) {
+            throw new IllegalStateException("만료된 공유 링크입니다.");
+        }
+
+        Tripnote note = link.getTripnote();
+
+        TripnoteDetailDto detailDto = TripnoteDetailDto.builder()
+                .noteId(note.getId())
+                .tDate(note.getTDate())
+                .tripId(note.getTrip().getId())
+                .tripTitle(note.getTrip().getTitle())
+                .content(note.getContent())
+                .createdAt(note.getCreatedAt())
+                .updatedAt(note.getUpdatedAt())
+                .build();
+
+        // 사진: cover 먼저 + 나머지는 createdAt 순
+        List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
+
+        List<PhotoResponseDto> sorted = photos.stream()
+                .sorted(Comparator
+                        .comparing(Photo::isCover).reversed() // cover = true 먼저
+                        .thenComparing(Photo::getCreatedAt)
+                )
+                .map(PhotoResponseDto::from)
+                .toList();
+
+        return PublicTripnoteShareResponseDto.builder()
+                .tripnote(detailDto)
+                .photos(sorted)
+                .createdAt(link.getCreatedAt())
+                .build();
+    }
+}
