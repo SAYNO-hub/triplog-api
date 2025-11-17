@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 /**
  * 사용자 계정(User Account) 관련 REST 컨트롤러
- * Base Path: /api/user
+ * Base Path: /api/users
  *
  * 담당 기능:
  * - 로그인된 사용자의 비밀번호 변경(확정 전) 링크 요청
@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 @UserApiDocs.UserAccountTag
-@RequestMapping("/api/user")
+@RequestMapping("/api/users")
 public class UserController  {
 
     private final MagicLinkService magicLinkService;
@@ -38,7 +38,7 @@ public class UserController  {
 
     /**
      * 비밀번호 변경 확인 링크 요청
-     * POST /api/user/password-change
+     * POST /api/users/password-change
      *
      * 설명:
      * - 로그인된 사용자의 이메일 주소로 “비밀번호 변경 확인용 매직 링크”를 발송한다.
@@ -62,7 +62,7 @@ public class UserController  {
 
     /**
      * 회원탈퇴 (Soft Delete)
-     * DELETE /api/user
+     * DELETE /api/users
      *
      * 설명:
      * - 인증된 사용자의 계정을 즉시 soft delete 처리한다.
@@ -88,7 +88,7 @@ public class UserController  {
 
     /**
      * 내 정보 조회
-     * GET /api/user
+     * GET /api/users
      *
      * - 현재 로그인된 사용자의 프로필 정보를 반환
      */
@@ -102,7 +102,7 @@ public class UserController  {
 
     /**
      * 닉네임 변경
-     * PATCH /api/user
+     * PATCH /api/users
      *
      * - 현재 로그인된 사용자의 닉네임을 변경
      */
