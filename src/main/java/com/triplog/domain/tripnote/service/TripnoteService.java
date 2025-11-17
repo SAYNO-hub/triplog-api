@@ -2,6 +2,7 @@ package com.triplog.domain.tripnote.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.triplog.domain.schedule.ScheduleItemRepository;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.tripnote.model.Tripnote;
@@ -10,6 +11,7 @@ import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
 import com.triplog.external.OpenAIClient;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -24,12 +26,15 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TripnoteService {
 
-    private final TripnoteRepository tripnoteRepository;
     private final TripRepository tripRepository;
+    private final ScheduleItemRepository scheduleItemRepository;
+    private final TripnoteRepository tripnoteRepository;
+
     private final OpenAIClient openAIClient; // TODO : 우선 석현님 거로 진행
     private final ObjectMapper objectMapper;
 
@@ -95,7 +100,7 @@ public class TripnoteService {
                 .orElseGet(() -> tripnoteRepository.save(Tripnote.createNew(trip, trip.getUser(), tDate)));
 
         // 3) 이 날짜에 방문한 장소 정보 가져오기 (TODO: 실제 구현)
-        List<String> visitedPlaces = getVisitedPlacesSummary(tripId, tDate);
+        List<String> visitedPlaces = getVisitedPlacesSummary(trip, tDate);
 
         // 4) 프롬프트 구성
         String userPrompt = buildUserPromptForNote(trip, tDate, visitedPlaces);
@@ -128,7 +133,7 @@ public class TripnoteService {
             content = buildReadableContent(title, oneLine, body, highlightPlaces);
 
         } catch (Exception e) {
-            // JSON 파싱 실패하면: 일단 전체 응답을 content에 넣고, rawJson은 null 로 두기
+            log.warn("AI Tripnote JSON 파싱 실패 - tripId={}, tDate={}", tripId, tDate, e);
             content = aiResponse;
             jsonOnly = null;
         }
@@ -141,13 +146,32 @@ public class TripnoteService {
     }
 
     // === 방문한 장소 요약 (지금은 더미 데이터) ===
-    private List<String> getVisitedPlacesSummary(Long tripId, LocalDate tDate) {
-        // TODO: 나중에 실제 schedule/marker/photo 에서 조회하도록 교체
-        return List.of(
-                "경복궁 - 한옥과 궁궐을 걸으며 오전을 보냈다",
-                "북촌 한옥마을 - 골목골목을 산책하며 사진을 많이 찍었다",
-                "익선동 골목 - 저녁에는 분위기 좋은 식당에서 식사를 했다"
-        );
+    private List<String> getVisitedPlacesSummary(Trip trip, LocalDate tDate) {
+        var items = scheduleItemRepository.findByTripOrderByVisitOrderAsc(trip);
+
+        if (items.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        return items.stream()
+                .map(item -> {
+                    var place = item.getPlace();
+                    String name =
+                            (place != null && place.getPlaceName() != null)
+                                    ? place.getPlaceName()
+                                    : "이름 없는 장소";
+
+                    String category =
+                            (place != null && place.getCategory() != null)
+                                    ? place.getCategory()
+                                    : null;
+
+                    if (category != null && !category.isBlank()) {
+                        return name + " (" + category + ") 방문";
+                    }
+                    return name + " 방문";
+                })
+                .toList();
     }
 
     // === User Prompt ===
