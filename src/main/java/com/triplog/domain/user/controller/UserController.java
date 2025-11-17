@@ -7,7 +7,6 @@ import com.triplog.domain.user.docs.UserApiDocs;
 import com.triplog.domain.user.service.UserService;
 import com.triplog.dto.user.MyProfileResponseDto;
 import com.triplog.dto.user.NicknameUpdateRequestDto;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -30,7 +29,6 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @UserApiDocs.UserAccountTag
 @RequestMapping("/api/user")
-@SecurityRequirement(name = "bearerAuth")
 public class UserController  {
 
     private final MagicLinkService magicLinkService;
