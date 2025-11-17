@@ -1,7 +1,8 @@
-package com.triplog.dto;
+package com.triplog.domain.wishlist.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.triplog.domain.wishlist.WishlistItem;
+import com.triplog.domain.place.dto.PlaceResponseDto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Builder;
 import lombok.Getter;

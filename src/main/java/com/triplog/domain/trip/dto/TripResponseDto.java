@@ -1,4 +1,4 @@
-package com.triplog.dto;
+package com.triplog.domain.trip.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.triplog.domain.trip.Trip;

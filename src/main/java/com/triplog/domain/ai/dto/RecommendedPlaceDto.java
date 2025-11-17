@@ -1,4 +1,4 @@
-package com.triplog.dto;
+package com.triplog.domain.ai.dto;
 
 import lombok.Builder;
 import lombok.Getter;

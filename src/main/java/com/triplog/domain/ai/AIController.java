@@ -1,10 +1,13 @@
 package com.triplog.domain.ai;
 
-import com.triplog.dto.AIConversationStartRequest;
-import com.triplog.dto.AIScheduleRecommendRequest;
-import com.triplog.dto.AITripnoteRequest;
-import com.triplog.dto.PlaceRecommendationRequest;
-import com.triplog.dto.RecommendedPlaceDto;
+import com.triplog.domain.ai.dto.AIConversationStartRequest;
+import com.triplog.domain.ai.dto.AIScheduleRecommendRequest;
+import com.triplog.domain.ai.dto.AITripnoteRequest;
+import com.triplog.domain.ai.dto.PlaceRecommendationRequest;
+import com.triplog.domain.ai.dto.RecommendedPlaceDto;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Tag(name = "AI", description = "AI 추천 및 대화 API (OpenAI GPT)")
 @Slf4j
 @RestController
 @RequestMapping("/api/trip/{tripId}/ai")
@@ -32,10 +36,14 @@ public class AIController {
      * AI 대화 시작
      * POST /api/trip/{tripId}/ai/conversations
      */
+    @Operation(
+        summary = "AI 대화 시작",
+        description = "AI와의 새로운 대화 세션을 시작합니다. 위시리스트 항목을 선택하여 해당 장소들을 기반으로 일정을 추천받을 수 있습니다."
+    )
     @PostMapping("/conversations")
     public ResponseEntity<Map<String, Object>> startConversation(
-        @PathVariable Long tripId,
-        @RequestBody(required = false) AIConversationStartRequest request
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "대화 시작 요청 정보 (선택된 위시리스트 ID 목록)") @RequestBody(required = false) AIConversationStartRequest request
     ) {
         log.info("AI 대화 시작: tripId={}", tripId);
 
@@ -67,12 +75,16 @@ public class AIController {
      * 사용자 메시지 전송 및 AI 응답 (SSE 스트리밍)
      * GET /api/trip/{tripId}/ai/conversations/{conversationId}/stream
      */
+    @Operation(
+        summary = "AI 대화 스트리밍",
+        description = "사용자 메시지를 전송하고 AI 응답을 실시간 스트리밍으로 받습니다. SSE(Server-Sent Events) 방식을 사용합니다."
+    )
     @GetMapping(value = "/conversations/{conversationId}/stream",
                produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streamAIResponse(
-        @PathVariable Long tripId,
-        @PathVariable Long conversationId,
-        @RequestParam String message
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "대화 ID", required = true) @PathVariable Long conversationId,
+        @Parameter(description = "사용자 메시지", required = true) @RequestParam String message
     ) {
         log.info("AI 스트리밍 시작: conversationId={}, message={}", conversationId, message);
 
@@ -116,10 +128,14 @@ public class AIController {
      * 대화 메시지 목록 조회
      * GET /api/trip/{tripId}/ai/conversations/{conversationId}/messages
      */
+    @Operation(
+        summary = "대화 메시지 목록 조회",
+        description = "특정 대화 세션의 모든 메시지 내역을 조회합니다."
+    )
     @GetMapping("/conversations/{conversationId}/messages")
     public ResponseEntity<Map<String, Object>> getMessages(
-        @PathVariable Long tripId,
-        @PathVariable Long conversationId
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "대화 ID", required = true) @PathVariable Long conversationId
     ) {
         log.info("대화 메시지 조회: conversationId={}", conversationId);
 
@@ -145,10 +161,14 @@ public class AIController {
      * AI 일정 확정 (Schedule에 저장)
      * POST /api/trip/{tripId}/ai/conversations/{conversationId}/apply-schedule
      */
+    @Operation(
+        summary = "AI 일정 확정",
+        description = "AI가 추천한 일정을 확정하여 실제 여행 일정(Schedule)에 저장합니다."
+    )
     @PostMapping("/conversations/{conversationId}/apply-schedule")
     public ResponseEntity<Map<String, Object>> applySchedule(
-        @PathVariable Long tripId,
-        @PathVariable Long conversationId
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "대화 ID", required = true) @PathVariable Long conversationId
     ) {
         log.info("AI 일정 확정: tripId={}, conversationId={}", tripId, conversationId);
 
@@ -165,10 +185,14 @@ public class AIController {
      * AI 일정 추천 요청 (raw)
      * POST /api/trip/{tripId}/ai/recommend-schedule
      */
+    @Operation(
+        summary = "AI 일정 추천 (단일)",
+        description = "대화 없이 위시리스트를 기반으로 AI에게 일정을 추천받습니다. 대화 기능이 필요 없을 때 사용하는 단순 추천 API입니다."
+    )
     @PostMapping("/recommend-schedule")
     public ResponseEntity<Map<String, Object>> recommendSchedule(
-        @PathVariable Long tripId,
-        @RequestBody AIScheduleRecommendRequest request
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "일정 추천 요청 정보", required = true) @RequestBody AIScheduleRecommendRequest request
     ) {
         log.info("AI 일정 추천 요청: tripId={}, wishlistIds={}, prompt={}",
             tripId, request.getWishlistIds(), request.getPrompt());
@@ -187,10 +211,14 @@ public class AIController {
      * AI 장소 추천
      * POST /api/trip/{tripId}/ai/recommend-places
      */
+    @Operation(
+        summary = "AI 장소 추천",
+        description = "OpenAI GPT를 사용하여 특정 위치에서 방문할 만한 장소를 추천받습니다. 추천된 장소는 Kakao API를 통해 실제 정보를 조회합니다."
+    )
     @PostMapping("/recommend-places")
     public ResponseEntity<List<RecommendedPlaceDto>> recommendPlaces(
-        @PathVariable Long tripId,
-        @RequestBody @Valid PlaceRecommendationRequest request
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "장소 추천 요청 정보", required = true) @RequestBody @Valid PlaceRecommendationRequest request
     ) {
         log.info("AI 장소 추천 요청: tripId={}, location={}, count={}",
             tripId, request.getLocation(), request.getCount());
@@ -205,10 +233,14 @@ public class AIController {
      * AI 트립노트 생성 요청 (비동기)
      * POST /api/trip/{tripId}/ai/tripnote
      */
+    @Operation(
+        summary = "AI 트립노트 생성",
+        description = "여행 일정과 사진을 기반으로 AI가 트립노트(여행 기록)를 자동으로 생성합니다. 비동기 처리되며 작업 키를 반환합니다."
+    )
     @PostMapping("/tripnote")
     public ResponseEntity<Map<String, Object>> createTripnote(
-        @PathVariable Long tripId,
-        @RequestBody AITripnoteRequest request
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "트립노트 생성 요청 정보", required = true) @RequestBody AITripnoteRequest request
     ) {
         log.info("AI 트립노트 생성 요청: tripId={}, date={}, scheduleIds={}, photoIds={}",
             tripId, request.getDate(), request.getScheduleIds(), request.getPhotoIds());

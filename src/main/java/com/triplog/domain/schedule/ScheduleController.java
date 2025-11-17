@@ -1,6 +1,12 @@
 package com.triplog.domain.schedule;
 
-import com.triplog.dto.*;
+import com.triplog.domain.schedule.dto.ScheduleAddRequest;
+import com.triplog.domain.schedule.dto.ScheduleBatchRequest;
+import com.triplog.domain.schedule.dto.ScheduleResponseDto;
+import com.triplog.domain.schedule.dto.ScheduleUpdateRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -13,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Tag(name = "Schedule", description = "일정 관리 API")
 @Slf4j
 @RestController
 @RequestMapping("/api/trip/{tripId}/schedules")
@@ -25,9 +32,13 @@ public class ScheduleController {
      * 일정 조회
      * GET /api/trip/{tripId}/schedules
      */
+    @Operation(
+        summary = "일정 조회",
+        description = "여행의 모든 일정을 조회합니다. 방문 순서대로 정렬되어 반환됩니다."
+    )
     @GetMapping
     public ResponseEntity<List<ScheduleResponseDto>> getScheduleItems(
-        @PathVariable Long tripId
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId
     ) {
         log.info("일정 조회: tripId={}", tripId);
 
@@ -44,10 +55,14 @@ public class ScheduleController {
      * 일정 추가 (단일)
      * POST /api/trip/{tripId}/schedules
      */
+    @Operation(
+        summary = "일정 추가 (단일)",
+        description = "여행 일정에 장소를 하나 추가합니다. 도착 시간, 체류 시간, AI 코멘트를 함께 저장할 수 있습니다."
+    )
     @PostMapping
     public ResponseEntity<Map<String, Object>> addScheduleItem(
-        @PathVariable Long tripId,
-        @RequestBody ScheduleAddRequest request
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "일정 추가 요청 정보", required = true) @RequestBody ScheduleAddRequest request
     ) {
         log.info("일정 추가: tripId={}, request={}", tripId, request);
 
@@ -75,10 +90,14 @@ public class ScheduleController {
      * 일정 일괄 추가
      * POST /api/trip/{tripId}/schedules/batch
      */
+    @Operation(
+        summary = "일정 일괄 추가",
+        description = "여행 일정에 여러 장소를 한번에 추가합니다. 주로 AI가 추천한 일정을 적용할 때 사용됩니다."
+    )
     @PostMapping("/batch")
     public ResponseEntity<List<Map<String, Object>>> batchAddScheduleItems(
-        @PathVariable Long tripId,
-        @RequestBody ScheduleBatchRequest request
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "일정 일괄 추가 요청 정보", required = true) @RequestBody ScheduleBatchRequest request
     ) {
         log.info("일정 일괄 추가 (v2): tripId={}", tripId);
 
@@ -110,11 +129,15 @@ public class ScheduleController {
      * 일정 수정
      * PATCH /api/trip/{tripId}/schedules/{scheduleId}
      */
+    @Operation(
+        summary = "일정 수정",
+        description = "일정의 도착 시간, 체류 시간, 사용자 메모를 수정합니다. 모든 필드는 선택사항입니다."
+    )
     @PatchMapping("/{scheduleId}")
     public ResponseEntity<Map<String, Object>> updateScheduleItem(
-        @PathVariable Long tripId,
-        @PathVariable Long scheduleId,
-        @RequestBody ScheduleUpdateRequest request
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "일정 ID", required = true) @PathVariable Long scheduleId,
+        @Parameter(description = "일정 수정 요청 정보") @RequestBody ScheduleUpdateRequest request
     ) {
         log.info("일정 수정: tripId={}, scheduleId={}", tripId, scheduleId);
 
@@ -139,10 +162,14 @@ public class ScheduleController {
      * 일정 삭제
      * DELETE /api/trip/{tripId}/schedules/{scheduleId}
      */
+    @Operation(
+        summary = "일정 삭제",
+        description = "일정에서 특정 장소를 삭제합니다."
+    )
     @DeleteMapping("/{scheduleId}")
     public ResponseEntity<Void> removeScheduleItem(
-        @PathVariable Long tripId,
-        @PathVariable Long scheduleId
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "일정 ID", required = true) @PathVariable Long scheduleId
     ) {
         log.info("일정 삭제: tripId={}, scheduleId={}", tripId, scheduleId);
 

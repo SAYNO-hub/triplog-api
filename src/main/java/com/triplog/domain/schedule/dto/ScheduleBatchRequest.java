@@ -1,4 +1,4 @@
-package com.triplog.dto;
+package com.triplog.domain.schedule.dto;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

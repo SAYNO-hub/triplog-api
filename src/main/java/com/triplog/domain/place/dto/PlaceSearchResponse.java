@@ -1,4 +1,4 @@
-package com.triplog.dto;
+package com.triplog.domain.place.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
