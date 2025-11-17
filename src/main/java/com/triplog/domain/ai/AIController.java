@@ -146,7 +146,11 @@ public class AIController {
 
     /**
      * AI 일정 확정 (Schedule에 저장)
+<<<<<<< Updated upstream
      * POST /api/trips/{tripId}/ai/conversations/{conversationId}/apply-schedules
+=======
+     * POST /api/trips/{tripId}/ai/conversations/{conversationId}/apply-schedule
+>>>>>>> Stashed changes
      */
     @PostMapping("/conversations/{conversationId}/apply-schedules")
     public ResponseEntity<Map<String, Object>> applySchedule(
@@ -166,7 +170,11 @@ public class AIController {
 
     /**
      * AI 일정 추천 요청 (raw)
+<<<<<<< Updated upstream
      * POST /api/trips/{tripId}/ai/recommend-schedules
+=======
+     * POST /api/trips/{tripId}/ai/recommend-schedule
+>>>>>>> Stashed changes
      */
     @PostMapping("/recommend-schedules")
     public ResponseEntity<Map<String, Object>> recommendSchedule(
@@ -203,4 +211,31 @@ public class AIController {
 
         return ResponseEntity.ok(recommendations);
     }
+<<<<<<< Updated upstream
+=======
+
+    /**
+     * AI 트립노트 생성 요청 (비동기)
+     * POST /api/trips/{tripId}/ai/tripnote
+     */
+    @Operation(
+        summary = "AI 트립노트 생성",
+        description = "여행 일정과 사진을 기반으로 AI가 트립노트(여행 기록)를 자동으로 생성합니다. 비동기 처리되며 작업 키를 반환합니다."
+    )
+    @PostMapping("/tripnote")
+    public ResponseEntity<Map<String, Object>> createTripnote(
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "트립노트 생성 요청 정보", required = true) @RequestBody AITripnoteRequest request
+    ) {
+        log.info("AI 트립노트 생성 요청: tripId={}, date={}, scheduleIds={}, photoIds={}",
+            tripId, request.getDate(), request.getScheduleIds(), request.getPhotoIds());
+
+        // TODO: AI 트립노트 생성 로직 구현
+        Map<String, Object> response = new HashMap<>();
+        response.put("jobKey", "job-" + System.currentTimeMillis());
+
+        return ResponseEntity.status(202).body(response);
+    }
+
+>>>>>>> Stashed changes
 }
