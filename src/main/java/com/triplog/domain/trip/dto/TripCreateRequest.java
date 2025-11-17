@@ -1,4 +1,4 @@
-package com.triplog.dto;
+package com.triplog.domain.trip.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;

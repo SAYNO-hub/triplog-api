@@ -7,7 +7,7 @@ import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.wishlist.WishlistItem;
 import com.triplog.domain.wishlist.WishlistItemRepository;
 import com.triplog.domain.schedule.ScheduleService;
-import com.triplog.dto.RecommendedPlaceDto;
+import com.triplog.domain.ai.dto.RecommendedPlaceDto;
 import com.triplog.external.KakaoLocalClient;
 import com.triplog.external.OpenAIClient;
 import lombok.RequiredArgsConstructor;

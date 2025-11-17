@@ -1,9 +1,9 @@
 package com.triplog.domain.trip;
 
-import com.triplog.domain.user.model.User;
-import com.triplog.domain.user.repository.UserRepository;
-import com.triplog.dto.TripCreateRequest;
-import com.triplog.dto.TripUpdateRequest;
+import com.triplog.domain.user.User;
+import com.triplog.domain.user.UserRepository;
+import com.triplog.domain.trip.dto.TripCreateRequest;
+import com.triplog.domain.trip.dto.TripUpdateRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

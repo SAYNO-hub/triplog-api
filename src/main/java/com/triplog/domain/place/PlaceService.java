@@ -1,7 +1,7 @@
 package com.triplog.domain.place;
 
-import com.triplog.dto.PlaceSearchRequest;
-import com.triplog.dto.PlaceSearchResponse;
+import com.triplog.domain.place.dto.PlaceSearchRequest;
+import com.triplog.domain.place.dto.PlaceSearchResponse;
 import com.triplog.external.KakaoLocalClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
