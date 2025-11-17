@@ -58,7 +58,7 @@ public final class AuthApiDocs {
                                     value = """
                                             {
                                               "email": "user@gmail.com",
-                                              "password": "P@ssw0rd!",
+                                              "password": "P@ssw0rd!123",
                                               "nickname": "구름이",
                                               "provider": "LOCAL"
                                             }
@@ -188,7 +188,7 @@ public final class AuthApiDocs {
                                     value = """
                                             {
                                               "email": "user@gmail.com",
-                                              "password": "P@ssw0rd!"
+                                              "password": "P@ssw0rd!123"
                                             }
                                             """
                             )
@@ -304,7 +304,7 @@ public final class AuthApiDocs {
                                     value = """
                                             {
                                               "email": "user@gmail.com",
-                                              "password": "P@ssw0rd!"
+                                              "password": "P@ssw0rd!123"
                                             }
                                             """
                             )
