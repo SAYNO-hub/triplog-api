@@ -10,6 +10,7 @@ import com.triplog.dto.auth.*;
 import com.triplog.dto.auth.kakao.KakaoLoginRequestDto;
 import com.triplog.dto.email.EmailVerificationConfirmRequestDto;
 import com.triplog.dto.email.EmailVerificationResendRequestDto;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -60,6 +61,7 @@ public class AuthController {
      */
     @AuthApiDocs.Signup
     @PostMapping("/signup")
+    @SecurityRequirement(name = "")
     public ResponseEntity<SignupResponseDto> signup(
             @Valid @RequestBody SignupRequestDto request,
             HttpServletRequest httpRequest
@@ -86,6 +88,7 @@ public class AuthController {
      */
     @AuthApiDocs.ResendVerifyLink
     @PostMapping("/email/resend")
+    @SecurityRequirement(name = "")
     public ResponseEntity<Void> resendVerifyLink(
             @RequestBody EmailVerificationResendRequestDto request,
             HttpServletRequest httpRequest
@@ -117,6 +120,7 @@ public class AuthController {
      */
     @AuthApiDocs.ConfirmSignup
     @PostMapping("/email/verify")
+    @SecurityRequirement(name = "")
     public ResponseEntity<Map<String, Object>> confirmSignupByToken(
             @RequestBody EmailVerificationConfirmRequestDto request
     ) {
@@ -143,6 +147,7 @@ public class AuthController {
      */
     @AuthApiDocs.Login
     @PostMapping("/login")
+    @SecurityRequirement(name = "")
     public ResponseEntity<LoginResponseDto> login(
             @Valid @RequestBody LoginRequestDto request,
             HttpServletResponse httpResponse
@@ -189,6 +194,7 @@ public class AuthController {
      */
     @AuthApiDocs.KakaoLogin
     @PostMapping("/social-login/kakao")
+    @SecurityRequirement(name = "")
     public ResponseEntity<LoginResponseDto> kakaoLogin(
             @Valid @RequestBody KakaoLoginRequestDto request,
             HttpServletResponse httpResponse
@@ -215,6 +221,7 @@ public class AuthController {
      */
     @AuthApiDocs.LoginTest
     @PostMapping("/login-test")
+    @SecurityRequirement(name = "")
     public ResponseEntity<LoginTestResponseDto> loginForTesting(
             @Valid @RequestBody LoginRequestDto request
     ) {
