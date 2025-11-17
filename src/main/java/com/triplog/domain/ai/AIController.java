@@ -1,6 +1,9 @@
 package com.triplog.domain.ai;
 
-import com.triplog.dto.*;
+import com.triplog.dto.AIConversationStartRequest;
+import com.triplog.dto.AIScheduleRecommendRequest;
+import com.triplog.dto.PlaceRecommendationRequest;
+import com.triplog.dto.RecommendedPlaceDto;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -200,24 +203,4 @@ public class AIController {
 
         return ResponseEntity.ok(recommendations);
     }
-
-    /**
-     * AI 트립노트 생성 요청 (비동기)
-     * POST /api/trips/{tripId}/ai/tripnote
-     */
-    @PostMapping("/tripnote")
-    public ResponseEntity<Map<String, Object>> createTripnote(
-        @PathVariable Long tripId,
-        @RequestBody AITripnoteRequest request
-    ) {
-        log.info("AI 트립노트 생성 요청: tripId={}, date={}, scheduleIds={}, photoIds={}",
-            tripId, request.getDate(), request.getScheduleIds(), request.getPhotoIds());
-
-        // TODO: AI 트립노트 생성 로직 구현
-        Map<String, Object> response = new HashMap<>();
-        response.put("jobKey", "job-" + System.currentTimeMillis());
-
-        return ResponseEntity.status(202).body(response);
-    }
-
 }
