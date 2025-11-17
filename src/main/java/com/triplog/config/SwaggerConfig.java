@@ -113,6 +113,18 @@ public class SwaggerConfig {
     }
 
     @Bean
+    public GroupedOpenApi shareGroup() {
+        return GroupedOpenApi.builder()
+                .group("share")
+                .displayName("ShareLink API")
+                .pathsToMatch(
+                        "/api/share-links/**",   // 내 공유 링크 생성/조회
+                        "/api/public/share/**"   // 퍼블릭 공유 페이지
+                )
+                .build();
+    }
+
+    @Bean
     public GroupedOpenApi testGroup() {
         return GroupedOpenApi.builder()
                 .group("test")
