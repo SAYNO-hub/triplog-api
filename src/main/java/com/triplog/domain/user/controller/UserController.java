@@ -50,7 +50,7 @@ public class UserController  {
      * 응답:
      * - 202 Accepted
      */
-    @PostMapping("/password-change/request")
+    @PostMapping("/password-change")
     @UserApiDocs.RequestPasswordChange
     public ResponseEntity<Void> requestPasswordChange(
             Authentication auth,
@@ -94,7 +94,7 @@ public class UserController  {
      *
      * - 현재 로그인된 사용자의 프로필 정보를 반환
      */
-    @GetMapping("/me")
+    @GetMapping
     @UserApiDocs.GetMyProfile
     public ResponseEntity<MyProfileResponseDto> getMyProfile(Authentication authentication) {
         String email = (String) authentication.getPrincipal();
@@ -108,7 +108,7 @@ public class UserController  {
      *
      * - 현재 로그인된 사용자의 닉네임을 변경
      */
-    @PatchMapping("/me/nickname")
+    @PatchMapping()
     @UserApiDocs.UpdateNickname
     public ResponseEntity<Void> updateNickname(
             Authentication authentication,
