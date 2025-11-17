@@ -75,7 +75,10 @@ public class SwaggerConfig {
         return GroupedOpenApi.builder()
                 .group("ai")
                 .displayName("AI API")
-                .pathsToMatch("/api/trips/*/ai/**")
+                .pathsToMatch(
+                        "/api/trips/*/ai/**",
+                        "/api/trip-notes/ai/**"
+                )
                 .build();
     }
 
@@ -124,6 +127,15 @@ public class SwaggerConfig {
                 .group("trip")
                 .displayName("Trip API")
                 .pathsToMatch("/api/trips/**")
+                .build();
+    }
+
+    @Bean
+    public GroupedOpenApi tripnoteGroup() {
+        return GroupedOpenApi.builder()
+                .group("tripnote")
+                .displayName("Tripnote API")
+                .pathsToMatch("/api/trip-notes/**")
                 .build();
     }
 
