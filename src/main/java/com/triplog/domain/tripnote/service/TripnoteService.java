@@ -69,7 +69,7 @@ public class TripnoteService {
     @Transactional(readOnly = true)
     public Page<TripnoteSummaryDto> getMyTripnotes(Long userId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "tDate"));
-        Page<Tripnote> notes = tripnoteRepository.findByUserIdOrderByTDateDesc(userId, pageable);
+        Page<Tripnote> notes = tripnoteRepository.findByUserId(userId, pageable);
 
         return notes.map(this::toSummaryDto);
     }
@@ -84,7 +84,7 @@ public class TripnoteService {
 
     // === AI 트립노트 생성 ===
     @Transactional
-    public TripnoteDetailDto generateTripnoteWithAI(Long tripId, LocalDate tDate, Long userId) {
+    public TripnoteDetailDto generateTripnoteWithAI(Long userId, Long tripId, LocalDate tDate) {
 
         // 1) 여행 조회 + 소유자 검증
         Trip trip = tripRepository.findById(tripId)
@@ -95,11 +95,14 @@ public class TripnoteService {
         }
 
         // 2) 이미 해당 날짜의 노트가 있는지 확인 (있으면 재생성 대신 그 노트에 덮어쓰기 or 그대로 반환)
-        Tripnote note = tripnoteRepository
-                .findByTripIdAndUserIdAndTDate(tripId, userId, tDate)
-                .orElseGet(() -> tripnoteRepository.save(Tripnote.createNew(trip, trip.getUser(), tDate)));
+//        Tripnote note = tripnoteRepository
+//                .findByTripIdAndUserIdAndTDate(tripId, userId, tDate)
+//                .orElseGet(() -> tripnoteRepository.save(Tripnote.createNew(trip, trip.getUser(), tDate)));
 
-        // 3) 이 날짜에 방문한 장소 정보 가져오기 (TODO: 실제 구현)
+        // 2) 매번 새로운 트립노트 생성 (더 이상 기존 거 조회/덮어쓰기 하지 않음)
+        Tripnote note = Tripnote.createNew(trip, trip.getUser(), tDate);
+
+        // 3) 이 날짜에 방문한 장소 정보 가져오기
         List<String> visitedPlaces = getVisitedPlacesSummary(trip, tDate);
 
         // 4) 프롬프트 구성
