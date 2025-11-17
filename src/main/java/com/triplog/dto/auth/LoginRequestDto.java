@@ -19,6 +19,6 @@ public class LoginRequestDto {
     private String email;
 
     @NotBlank
-    @Schema(description = "비밀번호", example = "P@ssw0rd!")
+    @Schema(description = "비밀번호", example = "P@ssw0rd!123")
     private String password;
 }

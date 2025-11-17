@@ -20,7 +20,7 @@ public class SignupRequestDto {
 
     @NotBlank
     @Size(min = 8, max = 64)
-    @Schema(description = "비밀번호 (8~64자, 영문/숫자/특수문자 조합)", example = "P@ssw0rd!")
+    @Schema(description = "비밀번호 (8~64자, 영문/숫자/특수문자 조합)", example = "P@ssw0rd!123")
     @Pattern(
             regexp = "^(?=.*[A-Za-z])(?=.*\\d)(?=.*[!@#$%^&*()_+=\\-{}\\[\\]:;\"'<>,.?/]).{8,64}$",
             message = "비밀번호는 8~64자, 영문/숫자/특수문자를 모두 포함해야 합니다."

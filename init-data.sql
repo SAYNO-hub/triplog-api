@@ -7,7 +7,7 @@
 -- ==========================================
 
 -- 1. 테스트용 사용자 생성
-INSERT INTO users (email, username, profile_image, provider, created_at)
+INSERT INTO users (email, username, provider, created_at)
 VALUES
   ('test@example.com', '테스트사용자', 'https://via.placeholder.com/150', 'KAKAO', NOW()),
   ('demo@example.com', '데모사용자', 'https://via.placeholder.com/150', 'GOOGLE', NOW())
