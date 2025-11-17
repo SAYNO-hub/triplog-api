@@ -26,14 +26,6 @@ public class PhotoService {
     private final PhotoRepository photoRepository;
     private final S3ImageUploadUtil s3ImageUploadUtil;
 
-    /**
-     * 트립노트 사진 업로드
-     *
-     * @param userId     로그인 유저 id (소유자 검증용)
-     * @param noteId     트립노트 id
-     * @param files      업로드할 파일 목록
-     * @param coverIndex 대표 사진으로 삼을 인덱스 (null 이거나 범위 밖이면 0으로 처리)
-     */
     public PhotoListResponseDto uploadPhotos(Long userId,
                                              Long noteId,
                                              List<MultipartFile> files,
@@ -58,9 +50,6 @@ public class PhotoService {
             coverIdx = 0;
         }
 
-        // (선택) 이미 저장된 사진들 뒤에 이어붙이기 위한 order 계산
-        int baseOrder = photoRepository.findMaxOrderByTripnote(note).orElse(-1);
-
         List<Photo> savedPhotos = new ArrayList<>();
 
         for (int i = 0; i < files.size(); i++) {
@@ -70,17 +59,15 @@ public class PhotoService {
             String originalUrl = s3ImageUploadUtil.uploadImage(file, "tripnote/original/" + noteId);
 
             boolean isCover = (i == coverIdx);
-            int order = baseOrder + 1 + i;
 
-            // 4) DB 저장 (리사이즈 URL은 이후 작업 시 채우기)
             Photo saved = photoRepository.save(
-                    Photo.createOriginal(note, isCover, order, originalUrl)
+                    Photo.createOriginal(note, isCover, originalUrl)
             );
 
             savedPhotos.add(saved);
         }
 
-        // 5) 업로드 결과 DTO 변환
+        // 4) 업로드 결과 DTO 변환
         return PhotoListResponseDto.from(savedPhotos);
     }
 
@@ -94,10 +81,11 @@ public class PhotoService {
             throw new IllegalArgumentException("본인의 트립노트만 조회할 수 있습니다.");
         }
 
-        List<Photo> photos = photoRepository.findByTripnoteOrderByOrderAsc(note);
+        // order 대신 createdAt 기준으로 정렬
+        List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
 
         return photos.stream()
-                .map(PhotoResponseDto::from)  // 정적 팩토리 메서드로 매핑
+                .map(PhotoResponseDto::from)
                 .toList();
     }
 }
