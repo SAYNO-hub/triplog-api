@@ -1,0 +1,260 @@
+package com.triplog.domain.tripnote.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.triplog.domain.trip.Trip;
+import com.triplog.domain.trip.TripRepository;
+import com.triplog.domain.tripnote.model.Tripnote;
+import com.triplog.domain.tripnote.repository.TripnoteRepository;
+import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
+import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
+import com.triplog.external.OpenAIClient;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class TripnoteService {
+
+    private final TripnoteRepository tripnoteRepository;
+    private final TripRepository tripRepository;
+    private final OpenAIClient openAIClient; // TODO : 우선 석현님 거로 진행
+    private final ObjectMapper objectMapper;
+
+    // === System Prompt ===
+    private static final String TRIPNOTE_SYSTEM_PROMPT = """
+            당신은 한국어 여행 에세이 작가입니다.
+            사용자가 제공한 "여행 날짜"와 "그날 방문한 장소들"을 바탕으로
+            하루를 정리하는 트립노트(여행 일지)를 작성합니다.
+
+            응답은 반드시 아래 JSON 형식 "하나의 객체"만 출력해야 합니다.
+            다른 텍스트나 설명은 절대 포함하지 마세요.
+
+            {
+              "title": "2025년 11월 2일, 서울의 가을을 걷다",
+              "oneLineSummary": "푸른 가을 하늘 아래 경복궁과 북촌을 걸으며 하루를 보냈다.",
+              "body": "여러 문단으로 구성된 본문 텍스트. 문단 사이에는 \\n\\n 으로 줄바꿈을 표시합니다.",
+              "highlightPlaces": [
+                { "name": "경복궁", "description": "웅장한 궁궐과 고즈넉한 한옥의 분위기를 느낄 수 있었던 곳" },
+                { "name": "북촌 한옥마을", "description": "골목골목마다 따뜻한 카페와 예쁜 한옥이 인상적이었다." }
+              ]
+            }
+
+            규칙:
+            - JSON 형식 그대로만 출력 (앞뒤에 ``` 같은 마크다운, 설명 문구 절대 금지)
+            - body는 400~800자 정도의 자연스러운 한국어로 작성
+            - 방문한 장소들의 순서를 최대한 반영해서 하루의 흐름이 느껴지도록 작성
+            - 너무 과장된 광고 문구는 피하고, 실제 여행을 다녀온 듯한 자연스러운 톤으로 작성
+            - highlightPlaces에는 특히 인상 깊었던 장소 2~4곳만 넣으세요.
+            """;
+
+    // === 조회용 ===
+    @Transactional(readOnly = true)
+    public Page<TripnoteSummaryDto> getMyTripnotes(Long userId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "tDate"));
+        Page<Tripnote> notes = tripnoteRepository.findByUserIdOrderByTDateDesc(userId, pageable);
+
+        return notes.map(this::toSummaryDto);
+    }
+
+    @Transactional(readOnly = true)
+    public TripnoteDetailDto getTripnoteDetail(Long noteId, Long userId) {
+        Tripnote note = tripnoteRepository.findByIdAndUserId(noteId, userId)
+                .orElseThrow(() -> new NoSuchElementException("트립노트를 찾을 수 없습니다."));
+
+        return toDetailDto(note);
+    }
+
+    // === AI 트립노트 생성 ===
+    @Transactional
+    public TripnoteDetailDto generateTripnoteWithAI(Long tripId, LocalDate tDate, Long userId) {
+
+        // 1) 여행 조회 + 소유자 검증
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new NoSuchElementException("여행을 찾을 수 없습니다."));
+
+        if (!trip.getUser().getId().equals(userId)) {
+            throw new IllegalArgumentException("본인의 여행에 대해서만 트립노트를 생성할 수 있습니다.");
+        }
+
+        // 2) 이미 해당 날짜의 노트가 있는지 확인 (있으면 재생성 대신 그 노트에 덮어쓰기 or 그대로 반환)
+        Tripnote note = tripnoteRepository
+                .findByTripIdAndUserIdAndTDate(tripId, userId, tDate)
+                .orElseGet(() -> tripnoteRepository.save(Tripnote.createNew(trip, trip.getUser(), tDate)));
+
+        // 3) 이 날짜에 방문한 장소 정보 가져오기 (TODO: 실제 구현)
+        List<String> visitedPlaces = getVisitedPlacesSummary(tripId, tDate);
+
+        // 4) 프롬프트 구성
+        String userPrompt = buildUserPromptForNote(trip, tDate, visitedPlaces);
+
+        // 5) OpenAI 호출 (동기)
+        String aiResponse = openAIClient.chatCompletion(TRIPNOTE_SYSTEM_PROMPT, userPrompt);
+
+        // 6) AI 응답에서 JSON 부분만 추출
+        String jsonOnly = extractJsonObject(aiResponse);
+
+        // 7) JSON 파싱해서 title / oneLineSummary / body / highlightPlaces 꺼내기
+        String content;
+        try {
+            var root = objectMapper.readTree(jsonOnly);
+
+            String title = optText(root, "title");
+            String oneLine = optText(root, "oneLineSummary");
+            String body = optText(root, "body");
+
+            List<java.util.Map<String, String>> highlightPlaces = Collections.emptyList();
+            if (root.has("highlightPlaces") && root.get("highlightPlaces").isArray()) {
+                highlightPlaces = objectMapper.convertValue(
+                        root.get("highlightPlaces"),
+                        new com.fasterxml.jackson.core.type.TypeReference<
+                                List<java.util.Map<String, String>>>() {}
+                );
+            }
+
+            // 사람이 읽기 좋은 content 조합
+            content = buildReadableContent(title, oneLine, body, highlightPlaces);
+
+        } catch (Exception e) {
+            // JSON 파싱 실패하면: 일단 전체 응답을 content에 넣고, rawJson은 null 로 두기
+            content = aiResponse;
+            jsonOnly = null;
+        }
+
+        // 8) 노트 완료 상태로 업데이트
+        note.complete(content, jsonOnly);
+
+        Tripnote saved = tripnoteRepository.save(note);
+        return toDetailDto(saved);
+    }
+
+    // === 방문한 장소 요약 (지금은 더미 데이터) ===
+    private List<String> getVisitedPlacesSummary(Long tripId, LocalDate tDate) {
+        // TODO: 나중에 실제 schedule/marker/photo 에서 조회하도록 교체
+        return List.of(
+                "경복궁 - 한옥과 궁궐을 걸으며 오전을 보냈다",
+                "북촌 한옥마을 - 골목골목을 산책하며 사진을 많이 찍었다",
+                "익선동 골목 - 저녁에는 분위기 좋은 식당에서 식사를 했다"
+        );
+    }
+
+    // === User Prompt ===
+    private String buildUserPromptForNote(Trip trip, LocalDate tDate, List<String> visitedPlaces) {
+        String dateLine = tDate != null ? tDate.toString() : "알 수 없는 날짜";
+        String placesText = visitedPlaces.isEmpty()
+                ? "- (방문한 장소 정보가 부족합니다. 사용자가 나중에 직접 수정할 수 있도록 일반적인 여행 기록을 작성해주세요.)"
+                : visitedPlaces.stream()
+                .map(p -> "- " + p)
+                .collect(Collectors.joining("\n"));
+
+        return String.format("""
+            여행 정보:
+            - 여행 제목: %s
+            - 여행지: %s
+            - 날짜: %s
+
+            이 날 방문한 장소 목록:
+            %s
+
+            위 정보를 바탕으로 하루를 정리하는 여행 일지인 '오늘의 트립노트'를 JSON 형식으로 한국어로 작성해주세요.
+            """,
+                trip.getTitle(),
+                trip.getDestination() != null ? trip.getDestination() : "여행지 정보 없음",
+                dateLine,
+                placesText
+        );
+    }
+
+    // === Helper ===
+    private String extractJsonObject(String text) {
+        int start = text.indexOf('{');
+        int end = text.lastIndexOf('}');
+        if (start >= 0 && end > start) {
+            return text.substring(start, end + 1);
+        }
+        // 혹시 못 찾으면 그냥 원문 리턴 (에러가 덜 나게)
+        return text;
+    }
+
+    private String optText(JsonNode node, String field) {
+        return node.has(field) && !node.get(field).isNull()
+                ? node.get(field).asText()
+                : "";
+    }
+
+    private String buildReadableContent(String title,
+                                        String oneLineSummary,
+                                        String body,
+                                        List<Map<String, String>> highlightPlaces) {
+
+        StringBuilder sb = new StringBuilder();
+
+        if (!title.isBlank()) {
+            sb.append(title).append("\n\n");
+        }
+        if (!oneLineSummary.isBlank()) {
+            sb.append(oneLineSummary).append("\n\n");
+        }
+        if (!body.isBlank()) {
+            sb.append(body).append("\n\n");
+        }
+
+        if (highlightPlaces != null && !highlightPlaces.isEmpty()) {
+            sb.append("💡 오늘의 하이라이트 장소들\n");
+            for (Map<String, String> p : highlightPlaces) {
+                String name = p.getOrDefault("name", "");
+                String desc = p.getOrDefault("description", "");
+                sb.append("- ").append(name);
+                if (!desc.isBlank()) {
+                    sb.append(": ").append(desc);
+                }
+                sb.append("\n");
+            }
+        }
+
+        return sb.toString().trim();
+    }
+
+    // === Mapper ===
+    private TripnoteSummaryDto toSummaryDto(Tripnote note) {
+        String preview = note.getContent();
+        if (preview != null && preview.length() > 80) {
+            preview = preview.substring(0, 80) + "...";
+        }
+
+        return TripnoteSummaryDto.builder()
+                .noteId(note.getId())
+                .tDate(note.getTDate())
+                .tripId(note.getTrip().getId())
+                .tripTitle(note.getTrip().getTitle())
+                .contentPreview(preview)
+                .coverPhotoUrl(null) // TODO: photo 붙이면서 채우기
+                .photoCount(0)       // TODO
+                .createdAt(note.getCreatedAt())
+                .build();
+    }
+
+    private TripnoteDetailDto toDetailDto(Tripnote note) {
+        return TripnoteDetailDto.builder()
+                .noteId(note.getId())
+                .tDate(note.getTDate())
+                .tripId(note.getTrip().getId())
+                .tripTitle(note.getTrip().getTitle())
+                .content(note.getContent())
+                .createdAt(note.getCreatedAt())
+                .updatedAt(note.getUpdatedAt())
+                .build();
+    }
+}
