@@ -55,9 +55,9 @@ public class TripnoteController {
             @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long noteId
     ) {
-        TripnoteDetailDto dto = tripnoteService.getTripnoteDetail(userId, noteId);
+        TripnoteDetailDto dto = tripnoteService.getTripnoteDetail(noteId, userId);
 
-        List<PhotoResponseDto> photos = photoService.getPhotosByTripnoteId(userId, noteId);
+        List<PhotoResponseDto> photos = photoService.getPhotosByTripnoteId(noteId, userId);
 
         return ResponseEntity.ok(TripnoteDetailResponse.from(dto, photos));
     }
