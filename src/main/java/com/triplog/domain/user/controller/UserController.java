@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 @UserApiDocs.UserAccountTag
-@RequestMapping("/api/users")
+@RequestMapping("/api/user")
 @SecurityRequirement(name = "bearerAuth")
 public class UserController  {
 
@@ -40,7 +40,7 @@ public class UserController  {
 
     /**
      * 비밀번호 변경 확인 링크 요청
-     * POST /api/user/password-change/request
+     * POST /api/user/password-change
      *
      * 설명:
      * - 로그인된 사용자의 이메일 주소로 “비밀번호 변경 확인용 매직 링크”를 발송한다.
@@ -50,7 +50,7 @@ public class UserController  {
      * 응답:
      * - 202 Accepted
      */
-    @PostMapping("/password-change/request")
+    @PostMapping("/password-change")
     @UserApiDocs.RequestPasswordChange
     public ResponseEntity<Void> requestPasswordChange(
             Authentication auth,
@@ -90,11 +90,11 @@ public class UserController  {
 
     /**
      * 내 정보 조회
-     * GET /api/users/me
+     * GET /api/user
      *
      * - 현재 로그인된 사용자의 프로필 정보를 반환
      */
-    @GetMapping("/me")
+    @GetMapping
     @UserApiDocs.GetMyProfile
     public ResponseEntity<MyProfileResponseDto> getMyProfile(Authentication authentication) {
         String email = (String) authentication.getPrincipal();
@@ -104,11 +104,11 @@ public class UserController  {
 
     /**
      * 닉네임 변경
-     * PATCH /api/users/me/nickname
+     * PATCH /api/user
      *
      * - 현재 로그인된 사용자의 닉네임을 변경
      */
-    @PatchMapping("/me/nickname")
+    @PatchMapping()
     @UserApiDocs.UpdateNickname
     public ResponseEntity<Void> updateNickname(
             Authentication authentication,

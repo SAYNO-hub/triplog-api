@@ -82,7 +82,7 @@ public class SwaggerConfig {
                 .displayName("Auth & User API")
                 .pathsToMatch(
                         "/api/auth/**",   // 로그인/회원가입/이메일/패스워드
-                        "/api/users/**"    // 계정 관리(탈퇴, 비번 변경 등)
+                        "/api/user/**"    // 계정 관리(탈퇴, 비번 변경 등)
                 )
                 .build();
     }
