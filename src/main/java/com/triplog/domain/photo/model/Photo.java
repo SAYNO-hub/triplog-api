@@ -33,6 +33,8 @@ public class Photo {
     @Column(nullable = false)
     private boolean isCover;
 
+    private int order;
+
     // S3에 올려진 원본 이미지 URL
     @Column(nullable = false, length = 500)
     private String originalUrl;
@@ -56,11 +58,13 @@ public class Photo {
     public static Photo createOriginal(
             Tripnote tripnote,   // ← 타입 이름 Tripnote로 맞춰줘!
             boolean isCover,
+            int order,
             String originalUrl
     ) {
         return Photo.builder()
                 .tripnote(tripnote)
                 .isCover(isCover)
+                .order(order)
                 .originalUrl(originalUrl)
                 .createdAt(LocalDateTime.now())
                 .build();

@@ -24,12 +24,13 @@ public class PhotoController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<PhotoListResponseDto> uploadPhotos(
+            @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long noteId,
             @RequestPart("files") List<MultipartFile> files,
             @RequestParam(value = "coverIndex", defaultValue = "0") int coverIndex
     ) throws IOException {
 
-        PhotoListResponseDto result = photoService.uploadPhotos(noteId, files, coverIndex);
+        PhotoListResponseDto result = photoService.uploadPhotos(userId, noteId, files, coverIndex);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
