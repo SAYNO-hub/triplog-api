@@ -11,7 +11,6 @@ import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
 import com.triplog.external.OpenAIClient;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -26,7 +25,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class TripnoteService {
@@ -75,8 +73,8 @@ public class TripnoteService {
     }
 
     @Transactional(readOnly = true)
-    public TripnoteDetailDto getTripnoteDetail(Long noteId, Long userId) {
-        Tripnote note = tripnoteRepository.findByIdAndUserId(noteId, userId)
+    public TripnoteDetailDto getTripnoteDetail(Long userId, Long noteId) {
+        Tripnote note = tripnoteRepository.findByUserIdAndId(userId, noteId)
                 .orElseThrow(() -> new NoSuchElementException("트립노트를 찾을 수 없습니다."));
 
         return toDetailDto(note);

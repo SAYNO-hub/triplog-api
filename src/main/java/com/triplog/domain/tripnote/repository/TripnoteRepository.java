@@ -11,7 +11,7 @@ public interface TripnoteRepository extends JpaRepository<Tripnote, Long> {
 
     Page<Tripnote> findByUserId(Long userId, Pageable pageable);
 
-    Optional<Tripnote> findByIdAndUserId(Long id, Long userId);
+    Optional<Tripnote> findByUserIdAndId(Long userId, Long id);
 
     // 이미 해당 날짜의 노트가 있는지 확인 (있으면 재생성 대신 그 노트에 덮어쓰기 or 그대로 반환)
 //    @Query("""
