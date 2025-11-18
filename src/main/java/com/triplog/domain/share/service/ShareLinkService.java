@@ -58,10 +58,10 @@ public class ShareLinkService {
     public ShareLinkResponse createShareLink(Long userId, CreateRequest request) {
 
         Tripnote note = tripnoteRepository.findById(request.getTripnoteId())
-                .orElseThrow(() -> new NoSuchElementException("트립노트를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
 
         if (!note.isOwner(userId)) {
-            throw new IllegalArgumentException("본인의 트립노트만 공유할 수 있습니다.");
+            throw new IllegalArgumentException("TRIPNOTE_FORBIDDEN");
         }
 
         List<ShareLink> existingLinks =
@@ -97,10 +97,10 @@ public class ShareLinkService {
     @Transactional(readOnly = true)
     public ShareLinkResponse getMyShareLink(Long userId, String shareLinkId) {
         ShareLink link = shareLinkRepository.findByShareLinkIdAndOwnerId(shareLinkId, userId)
-                .orElseThrow(() -> new NoSuchElementException("공유 링크를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NoSuchElementException("SHARELINK_NOT_FOUND"));
 
         if (link.isExpired()) {
-            throw new IllegalStateException("만료된 공유 링크입니다.");
+            throw new IllegalStateException("SHARELINK_EXPIRED");
         }
 
         return ShareLinkResponse.from(link, getFrontendBaseUrl());
@@ -113,10 +113,10 @@ public class ShareLinkService {
     public PublicTripnoteShareResponseDto getPublicShare(String shareToken) {
 
         ShareLink link = shareLinkRepository.findByShareToken(shareToken)
-                .orElseThrow(() -> new NoSuchElementException("유효하지 않은 공유 링크입니다."));
+                .orElseThrow(() -> new NoSuchElementException("INVALID_SHARELINK"));
 
         if (link.isExpired()) {
-            throw new IllegalStateException("만료된 공유 링크입니다.");
+            throw new IllegalStateException("SHARELINK_EXPIRED");
         }
 
         Tripnote note = link.getTripnote();

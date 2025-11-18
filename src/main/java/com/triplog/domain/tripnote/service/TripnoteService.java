@@ -75,7 +75,7 @@ public class TripnoteService {
     @Transactional(readOnly = true)
     public TripnoteDetailDto getTripnoteDetail(Long userId, Long noteId) {
         Tripnote note = tripnoteRepository.findByUserIdAndId(userId, noteId)
-                .orElseThrow(() -> new NoSuchElementException("트립노트를 찾을 수 없습니다."));
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
 
         return toDetailDto(note);
     }
@@ -85,10 +85,10 @@ public class TripnoteService {
     public TripnoteDetailDto generateTripnoteWithAI(Long userId, Long tripId, LocalDate tDate) {
 
         Trip trip = tripRepository.findById(tripId)
-                .orElseThrow(() -> new NoSuchElementException("여행을 찾을 수 없습니다."));
+                .orElseThrow(() -> new NoSuchElementException("TRIP_NOT_FOUND"));
 
         if (!trip.getUser().getId().equals(userId)) {
-            throw new IllegalArgumentException("본인의 여행에 대해서만 트립노트를 생성할 수 있습니다.");
+            throw new IllegalArgumentException("TRIP_FORBIDDEN");
         }
 
         // 이미 해당 날짜의 노트가 있는지 확인 (있으면 재생성 대신 그 노트에 덮어쓰기 or 그대로 반환)

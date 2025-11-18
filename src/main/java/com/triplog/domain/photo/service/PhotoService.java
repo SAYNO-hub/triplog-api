@@ -32,7 +32,7 @@ public class PhotoService {
                                              Integer coverIndex) throws IOException {
 
         if (files == null || files.isEmpty()) {
-            throw new IllegalArgumentException("업로드할 파일이 없습니다.");
+            throw new IllegalArgumentException("NO_FILES_UPLOADED");
         }
 
         // 1) 노트 조회 + 소유자 검증
@@ -41,7 +41,7 @@ public class PhotoService {
                         "트립노트를 찾을 수 없습니다. noteId=" + noteId));
 
         if (!note.getUser().getId().equals(userId)) {
-            throw new IllegalArgumentException("본인의 트립노트에만 사진을 업로드할 수 있습니다.");
+            throw new IllegalArgumentException("PHOTO_UPLOAD_FORBIDDEN");
         }
 
         // 2) coverIndex 보정
@@ -75,10 +75,10 @@ public class PhotoService {
     public List<PhotoResponseDto> getPhotosByTripnoteId(Long userId, Long noteId) {
 
         Tripnote note = tripnoteRepository.findById(noteId)
-                .orElseThrow(() -> new NoSuchElementException("트립노트를 찾을 수 없습니다. noteId=" + noteId));
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND. noteId=" + noteId));
 
         if (!note.getUser().getId().equals(userId)) {
-            throw new IllegalArgumentException("본인의 트립노트만 조회할 수 있습니다.");
+            throw new IllegalArgumentException("PHOTO_ACCESS_FORBIDDEN");
         }
 
         // order 대신 createdAt 기준으로 정렬
