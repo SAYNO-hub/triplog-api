@@ -1,9 +1,11 @@
 package com.triplog.domain.tripnote.docs;
 
+import com.triplog.dto.photo.PhotoListResponseDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -194,4 +196,58 @@ public final class TripnoteApiDocs {
             }
     )
     public @interface CreateTripnoteWithAI {}
+
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
+    @Operation(
+            summary = "트립노트 사진 업로드",
+            description = """
+                    특정 트립노트에 여러 장의 사진을 업로드합니다.
+
+                    - **multipart/form-data** 요청만 허용
+                    - `files` 배열로 여러 파일 업로드 가능
+                    - `coverIndex` 를 통해 대표 이미지(cover) 지정 (0 기반 index)
+                    - 업로드 가능한 최대 파일 크기는 서버 설정에 따릅니다.
+                    - 파일 크기가 너무 큰 경우 `FILE_TOO_LARGE`(413 Payload Too Large)를 반환합니다.
+
+
+                    - Header `X-User-Id`: 로그인한 사용자 ID
+                    - Path `noteId`: 사진을 연결할 트립노트 ID
+                    - FormData `files`: 업로드할 이미지 파일 목록 (최소 1장 이상)
+                    - FormData `coverIndex`(optional): 대표 이미지로 사용할 인덱스 (0 기반, 미지정 시 0번)
+
+                    업로드된 원본 이미지는 S3에 저장되며,
+                    응답으로는 업로드된 사진 리스트 정보(`PhotoListResponseDto`)를 반환합니다.
+                    """
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "사진 업로드 성공",
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = PhotoListResponseDto.class)
+            )
+    )
+    @ApiResponse(
+            responseCode = "400",
+            description = "잘못된 요청 (파일 없음 / 잘못된 coverIndex 등)",
+            content = @Content
+    )
+    @ApiResponse(
+            responseCode = "401",
+            description = "인증 실패 (JWT 토큰 누락 또는 유효하지 않음)",
+            content = @Content
+    )
+    @ApiResponse(
+            responseCode = "403",
+            description = "권한 없음 (본인의 트립노트가 아닌 경우)",
+            content = @Content
+    )
+    @ApiResponse(
+            responseCode = "404",
+            description = "트립노트를 찾을 수 없음",
+            content = @Content
+    )
+    public @interface UploadTripnotePhotos {}
 }
