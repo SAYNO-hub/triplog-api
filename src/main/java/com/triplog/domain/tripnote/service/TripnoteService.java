@@ -84,7 +84,6 @@ public class TripnoteService {
     @Transactional
     public TripnoteDetailDto generateTripnoteWithAI(Long userId, Long tripId, LocalDate tDate) {
 
-        // 1) 여행 조회 + 소유자 검증
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new NoSuchElementException("여행을 찾을 수 없습니다."));
 
@@ -92,27 +91,20 @@ public class TripnoteService {
             throw new IllegalArgumentException("본인의 여행에 대해서만 트립노트를 생성할 수 있습니다.");
         }
 
-        // 2) 이미 해당 날짜의 노트가 있는지 확인 (있으면 재생성 대신 그 노트에 덮어쓰기 or 그대로 반환)
+        // 이미 해당 날짜의 노트가 있는지 확인 (있으면 재생성 대신 그 노트에 덮어쓰기 or 그대로 반환)
 //        Tripnote note = tripnoteRepository
 //                .findByTripIdAndUserIdAndTDate(tripId, userId, tDate)
 //                .orElseGet(() -> tripnoteRepository.save(Tripnote.createNew(trip, trip.getUser(), tDate)));
 
-        // 2) 매번 새로운 트립노트 생성 (더 이상 기존 거 조회/덮어쓰기 하지 않음)
+        // 매번 새로운 트립노트 생성 (더 이상 기존 거 조회/덮어쓰기 하지 않음)
         Tripnote note = Tripnote.createNew(trip, trip.getUser(), tDate);
 
-        // 3) 이 날짜에 방문한 장소 정보 가져오기
         List<String> visitedPlaces = getVisitedPlacesSummary(trip, tDate);
-
-        // 4) 프롬프트 구성
         String userPrompt = buildUserPromptForNote(trip, tDate, visitedPlaces);
 
-        // 5) OpenAI 호출 (동기)
         String aiResponse = openAIClient.chatCompletion(TRIPNOTE_SYSTEM_PROMPT, userPrompt);
-
-        // 6) AI 응답에서 JSON 부분만 추출
         String jsonOnly = extractJsonObject(aiResponse);
 
-        // 7) JSON 파싱해서 title / oneLineSummary / body / highlightPlaces 꺼내기
         String content;
         try {
             var root = objectMapper.readTree(jsonOnly);
@@ -134,12 +126,10 @@ public class TripnoteService {
             content = buildReadableContent(title, oneLine, body, highlightPlaces);
 
         } catch (Exception e) {
-            log.warn("AI Tripnote JSON 파싱 실패 - tripId={}, tDate={}", tripId, tDate, e);
             content = aiResponse;
             jsonOnly = null;
         }
 
-        // 8) 노트 완료 상태로 업데이트
         note.complete(content, jsonOnly);
 
         Tripnote saved = tripnoteRepository.save(note);

@@ -58,10 +58,6 @@ public class ShareLink {
         return link;
     }
 
-    public boolean isOwner(Long userId) {
-        return owner != null && owner.getId().equals(userId);
-    }
-
     public boolean isExpired() {
         return expiresAt != null && expiresAt.isBefore(LocalDateTime.now());
     }
