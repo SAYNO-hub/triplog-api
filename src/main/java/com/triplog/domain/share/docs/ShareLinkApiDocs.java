@@ -29,7 +29,7 @@ public final class ShareLinkApiDocs {
     @Retention(RUNTIME)
     @Tag(
             name = "ShareLinks",
-            description = "트립노트 공유 링크 생성 / 조회 (Public 조회 포함) API"
+            description = "트립노트 공유 링크 생성 및 조회 (Public 조회 포함) API"
     )
     public @interface ShareLinkTag {}
 

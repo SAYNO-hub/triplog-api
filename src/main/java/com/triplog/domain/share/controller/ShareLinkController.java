@@ -5,6 +5,7 @@ import com.triplog.domain.share.service.ShareLinkService;
 import com.triplog.dto.share.PublicTripnoteShareResponseDto;
 import com.triplog.dto.share.ShareLinkDto.CreateRequest;
 import com.triplog.dto.share.ShareLinkDto.ShareLinkResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +43,7 @@ public class ShareLinkController {
 
     // === 3) (Public) 공유 링크 메타 조회 ===
     @GetMapping("/public/share/{shareToken}")
+    @SecurityRequirement(name = "")
     @ShareLinkApiDocs.GetPublicShareMeta
     public ResponseEntity<PublicTripnoteShareResponseDto> getPublicShare(
             @PathVariable String shareToken
