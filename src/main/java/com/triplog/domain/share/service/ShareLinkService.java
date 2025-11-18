@@ -64,6 +64,22 @@ public class ShareLinkService {
             throw new IllegalArgumentException("본인의 트립노트만 공유할 수 있습니다.");
         }
 
+        List<ShareLink> existingLinks =
+                shareLinkRepository.findByTripnoteAndOwnerOrderByCreatedAtDesc(
+                        note,
+                        note.getUser()
+                );
+
+        ShareLink activeLink = existingLinks.stream()
+                .filter(link -> !link.isExpired())
+                .findFirst()
+                .orElse(null);
+
+        if (activeLink != null) {
+            // 이미 유효한 링크가 있으면 그냥 그거 반환 (새 토큰 만들지 않음)
+            return ShareLinkResponse.from(activeLink, getFrontendBaseUrl());
+        }
+
         ShareLink link = ShareLink.create(
                 note,
                 note.getUser(),
