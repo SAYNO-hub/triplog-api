@@ -1,23 +1,46 @@
 package com.triplog.dto.photo;
 
 import com.triplog.domain.photo.model.Photo;
+import lombok.Builder;
+import lombok.Getter;
 
 import java.util.List;
 
-public record PhotoListResponseDto(
-        Long noteId,
-        List<PhotoResponseDto> photos
-) {
-    public static PhotoListResponseDto from(List<Photo> entities) {
-        Long noteId = entities.isEmpty()
-                ? null
-                : entities.getFirst().getTripnote().getId();
+@Getter
+@Builder
+public class PhotoListResponseDto {
 
-        return new PhotoListResponseDto(
-                noteId,
-                entities.stream()
-                        .map(PhotoResponseDto::from)
-                        .toList()
-        );
+    private Long noteId;
+    private Long coverPhotoId;          // 현재 커버 사진 id (없으면 null)
+    private List<PhotoResponseDto> photos;
+
+    public static PhotoListResponseDto from(Long noteId, List<Photo> photos) {
+        Long coverId = photos.stream()
+                .filter(Photo::isCover)
+                .findFirst()
+                .map(Photo::getId)
+                .orElse(null);
+
+        List<PhotoResponseDto> photoDtos = photos.stream()
+                .map(PhotoResponseDto::from)
+                .toList();
+
+        return PhotoListResponseDto.builder()
+                .noteId(noteId)
+                .coverPhotoId(coverId)
+                .photos(photoDtos)
+                .build();
+    }
+
+    public static PhotoListResponseDto from(List<Photo> photos) {
+        if (photos.isEmpty()) {
+            return PhotoListResponseDto.builder()
+                    .noteId(null)
+                    .coverPhotoId(null)
+                    .photos(List.of())
+                    .build();
+        }
+        Long noteId = photos.getFirst().getTripnote().getId();
+        return from(noteId, photos);
     }
 }
