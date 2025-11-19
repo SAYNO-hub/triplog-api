@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -53,6 +54,7 @@ public class AIController {
             - 이후 /stream 엔드포인트를 통해 실시간 대화가 가능합니다
             """
     )
+    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "201",
@@ -130,6 +132,7 @@ public class AIController {
             **타임아웃:** 60초 (응답이 없으면 자동 종료)
             """
     )
+    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "200",
@@ -215,6 +218,7 @@ public class AIController {
             - role: USER (사용자 메시지), ASSISTANT (AI 응답)
             """
     )
+    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "200",
@@ -284,6 +288,7 @@ public class AIController {
             - 확정 후에는 일반 일정 API로 수정/삭제가 가능합니다
             """
     )
+    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "201",
@@ -338,6 +343,7 @@ public class AIController {
             - prompt: "친구와 함께 힐링하는 여행 일정 추천해줘"
             """
     )
+    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "200",
@@ -404,6 +410,7 @@ public class AIController {
             - 장소 ID, 이름, 주소, 좌표 등 장소 정보 배열
             """
     )
+    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "200",

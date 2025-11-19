@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -147,18 +148,15 @@ public class ScheduleController {
     @PostMapping
     public ResponseEntity<Map<String, Object>> addScheduleItem(
         @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
-        @Parameter(description = "일정 추가 정보", required = true) @RequestBody ScheduleAddRequest request
+        @Parameter(description = "일정 추가 정보", required = true) @Valid @RequestBody ScheduleAddRequest request
     ) {
         log.info("일정 추가: tripId={}, request={}", tripId, request);
-
-        LocalTime arrivalTime = request.getArrivalTime() != null ?
-            LocalTime.parse(request.getArrivalTime()) : null;
 
         ScheduleItem item = scheduleService.addScheduleItem(
             tripId,
             request.getPlaceId(),
             request.getVisitOrder(),
-            arrivalTime,
+            request.getArrivalTime(),
             request.getDurationMinutes(),
             request.getAiComment()
         );
@@ -219,14 +217,14 @@ public class ScheduleController {
     @PostMapping("/batch")
     public ResponseEntity<List<Map<String, Object>>> batchAddScheduleItems(
         @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
-        @Parameter(description = "일괄 추가할 장소 ID 목록", required = true) @RequestBody ScheduleBatchRequest request
+        @Parameter(description = "일괄 추가할 장소 ID 목록", required = true) @Valid @RequestBody ScheduleBatchRequest request
     ) {
         log.info("일정 일괄 추가 (v2): tripId={}", tripId);
 
         List<Map<String, Object>> items = request.getPlaceIds().stream()
-            .map(placeIdStr -> {
+            .map(placeId -> {
                 Map<String, Object> item = new HashMap<>();
-                item.put("placeId", Long.parseLong(placeIdStr));
+                item.put("placeId", placeId);
                 return item;
             })
             .toList();

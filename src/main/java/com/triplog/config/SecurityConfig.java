@@ -11,10 +11,14 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.web.cors.CorsConfiguration;
 
 import java.util.List;
@@ -43,9 +47,35 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    // [주석처리] @Bean 등록 제거 - web.ignoring() 작동을 위해
+    // 커스텀 필터가 @Bean으로 등록되면 web.ignoring()이 작동하지 않는 이슈 해결
+    // @Bean
+    // public JwtAuthenticationFilter jwtAuthenticationFilter() {
+    //     return new JwtAuthenticationFilter(jweProvider);
+    // }
+
+    /**
+     * UserDetailsService 빈 제공 (임시)
+     * Spring Security의 InMemoryUserDetailsManager 자동 생성을 방지하기 위한 빈
+     * JWT 기반 인증을 사용하므로 실제로는 사용하지 않음
+     */
     @Bean
-    public JwtAuthenticationFilter jwtAuthenticationFilter() {
-        return new JwtAuthenticationFilter(jweProvider);
+    public UserDetailsService userDetailsService() {
+        return new InMemoryUserDetailsManager();
+    }
+
+    /**
+     * WebSecurity 설정 - 특정 경로는 Spring Security 필터 체인을 완전히 우회 (임시)
+     * 테스트 목적으로 인증 없이 접근 가능하도록 설정
+     */
+    @Bean
+    public WebSecurityCustomizer webSecurityCustomizer() {
+        return (web) -> web.ignoring()
+            .requestMatchers(
+                "/api/auth/**",           // 인증 관련 엔드포인트
+                "/api/test/**",           // 테스트 엔드포인트
+                "/api/trips/*/ai/**"      // AI 엔드포인트 (임시)
+            );
     }
 
     @Bean
@@ -89,6 +119,9 @@ public class SecurityConfig {
                         "/api/test/**",
                         "/actuator/**"
                 ).permitAll()
+
+                // AI 엔드포인트 (임시) - Spring Security 6에서 wildcard 패턴 정상 지원
+                .requestMatchers("/api/trips/*/ai/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
 
                 // 나머지는 일단 막기 (필요 시 permitAll로 변경)
@@ -110,7 +143,8 @@ public class SecurityConfig {
             )
 
             // JWE 필터를 UsernamePasswordAuthenticationFilter 앞에 배치
-            .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
+            // @Bean 등록 제거하고 직접 생성하여 web.ignoring() 작동 보장
+            .addFilterBefore(new JwtAuthenticationFilter(jweProvider), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

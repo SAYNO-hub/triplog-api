@@ -22,17 +22,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JweProvider jweProvider;
 
+    /**
+     * 필터를 완전히 우회할 엔드포인트 지정
+     * Spring Security 6 권장 방식: shouldNotFilter() 오버라이드
+     */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return isPublic(request);
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain)
             throws ServletException, IOException {
 
-        // 공개 엔드포인트는 아예 필터 건너뜀
-        if (isPublic(request)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+        // [주석처리] 기존 방식: doFilterInternal 내부에서 isPublic 체크
+        // shouldNotFilter()로 이동하여 필터 자체를 우회하도록 변경
+        // if (isPublic(request)) {
+        //     filterChain.doFilter(request, response);
+        //     return;
+        // }
 
         String token = extractToken(request);
 
@@ -75,6 +85,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (uri.startsWith("/webjars/")) return true;
 
         if (uri.startsWith("/api/auth/")) return true;            // 로그인/회원가입/로그아웃
+        if (uri.startsWith("/api/test/")) return true;            // 테스트 엔드포인트 (임시)
+        if (uri.startsWith("/api/trips/") && uri.contains("/ai/")) return true;  // AI 엔드포인트 (임시)
         if (uri.startsWith("/public/")) return true;              // 공유 링크
         if (uri.equals("/test")) return true;                   // 인증 전 테스트
         if (uri.equals("/error")) return true;                    // 기본 에러 핸들러
