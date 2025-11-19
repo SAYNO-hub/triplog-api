@@ -48,7 +48,7 @@ public class User {
     private LocalDateTime createdAt;
 
     @UpdateTimestamp
-    @Column(nullable = false)
+    @Column(nullable = true)  // 기존 데이터 때문에 nullable로 변경 (Hibernate가 자동으로 값 채움)
     private LocalDateTime updatedAt;
 
     @Column(nullable = false)
