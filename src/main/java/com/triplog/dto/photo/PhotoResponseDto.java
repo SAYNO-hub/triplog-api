@@ -1,34 +1,23 @@
- package com.triplog.dto.photo;
+package com.triplog.dto.photo;
 
 import com.triplog.domain.photo.model.Photo;
-import lombok.Builder;
-import lombok.Getter;
 
-import java.time.LocalDateTime;
-
-@Getter
-@Builder
-public class PhotoResponseDto {
-
-    private Long photoId;
-    private boolean isCover;
-
-    private String originalUrl;
-    private String coverUrl1200;
-    private String thumbUrl320;
-    private String detailUrl1024;
-
-    private LocalDateTime createdAt;
-
+public record PhotoResponseDto(
+        Long photoId,
+        boolean isCover,
+        String originalUrl,
+        String coverUrl1200,
+        String thumbUrl320,
+        String detailUrl1024
+) {
     public static PhotoResponseDto from(Photo photo) {
-        return PhotoResponseDto.builder()
-                .photoId(photo.getId())
-                .isCover(photo.isCover())
-                .originalUrl(photo.getOriginalUrl())
-                .coverUrl1200(photo.getCoverUrl1200())
-                .thumbUrl320(photo.getThumbUrl320())
-                .detailUrl1024(photo.getDetailUrl1024())
-                .createdAt(photo.getCreatedAt())
-                .build();
+        return new PhotoResponseDto(
+                photo.getId(),
+                photo.isCover(),
+                photo.getOriginalUrl(),
+                photo.getCoverUrl1200(),
+                photo.getThumbUrl320(),
+                photo.getDetailUrl1024()
+        );
     }
 }

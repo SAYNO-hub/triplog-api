@@ -1,6 +1,6 @@
 package com.triplog.dto.tripnote;
 
-import com.triplog.dto.photo.PhotoListResponseDto;
+import com.triplog.dto.photo.PhotoResponseDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
 import lombok.AllArgsConstructor;
@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public class TripnoteApiResponseDto {
+public class TripnoteApiResponse {
 
     // === 1. 리스트 응답 전체 래퍼 ===
     @Getter
@@ -116,7 +116,7 @@ public class TripnoteApiResponseDto {
 
         public static TripnoteDetailResponse from(
                 TripnoteDetailDto dto,
-                PhotoListResponseDto photos
+                List<PhotoResponseDto> photos
         ) {
             TripInfo tripInfo = TripInfo.builder()
                     .tripId(dto.getTripId())
@@ -148,7 +148,7 @@ public class TripnoteApiResponseDto {
         private LocalDate tDate;
         private String content;
         private TripInfo trip;
-        private PhotoListResponseDto photos;
+        private List<PhotoResponseDto> photos;
         private LocalDateTime createdAt;
     }
 }
