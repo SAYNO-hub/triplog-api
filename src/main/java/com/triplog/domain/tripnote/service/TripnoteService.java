@@ -2,11 +2,15 @@ package com.triplog.domain.tripnote.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.triplog.domain.photo.model.Photo;
+import com.triplog.domain.photo.repository.PhotoRepository;
 import com.triplog.domain.schedule.ScheduleItemRepository;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.tripnote.model.Tripnote;
 import com.triplog.domain.tripnote.repository.TripnoteRepository;
+import com.triplog.dto.photo.CoverPhotoResponseDto;
+import com.triplog.dto.photo.PhotoResponseDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
 import com.triplog.external.OpenAIClient;
@@ -32,6 +36,7 @@ public class TripnoteService {
     private final TripRepository tripRepository;
     private final ScheduleItemRepository scheduleItemRepository;
     private final TripnoteRepository tripnoteRepository;
+    private final PhotoRepository photoRepository;
 
     private final OpenAIClient openAIClient; // TODO : 우선 석현님 거로 진행
     private final ObjectMapper objectMapper;
@@ -136,7 +141,35 @@ public class TripnoteService {
         return toDetailDto(saved);
     }
 
-    // === 방문한 장소 요약 (지금은 더미 데이터) ===
+    @Transactional
+    public CoverPhotoResponseDto changeCover(Long userId, Long noteId, Long photoId) {
+        Tripnote note = tripnoteRepository.findById(noteId)
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
+
+        if (!note.isOwner(userId)) {
+            throw new IllegalArgumentException("TRIPNOTE_ACCESS_DENIED");
+        }
+
+        List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
+
+        // 기존 커버 모두 false
+        photos.forEach(Photo::unmarkCover);
+
+        // 새 커버 설정
+        Photo newCover = photos.stream()
+                .filter(p -> p.getId().equals(photoId))
+                .findFirst()
+                .orElseThrow(() -> new NoSuchElementException("PHOTO_NOT_FOUND"));
+
+        newCover.markAsCover();
+
+        return CoverPhotoResponseDto.of(
+                noteId,
+                PhotoResponseDto.from(newCover)
+        );
+    }
+
+    // === 방문한 장소 요약 ===
     private List<String> getVisitedPlacesSummary(Trip trip, LocalDate tDate) {
         var items = scheduleItemRepository.findByTripOrderByVisitOrderAsc(trip);
 

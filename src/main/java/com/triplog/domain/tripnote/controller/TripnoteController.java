@@ -3,10 +3,10 @@ package com.triplog.domain.tripnote.controller;
 import com.triplog.domain.photo.service.PhotoService;
 import com.triplog.domain.tripnote.docs.TripnoteApiDocs;
 import com.triplog.domain.tripnote.service.TripnoteService;
+import com.triplog.dto.photo.CoverPhotoResponseDto;
 import com.triplog.dto.photo.PhotoListResponseDto;
-import com.triplog.dto.photo.PhotoResponseDto;
-import com.triplog.dto.tripnote.TripnoteApiResponse.TripnoteDetailResponse;
-import com.triplog.dto.tripnote.TripnoteApiResponse.TripnotePageResponse;
+import com.triplog.dto.tripnote.TripnoteApiResponseDto.TripnoteDetailResponse;
+import com.triplog.dto.tripnote.TripnoteApiResponseDto.TripnotePageResponse;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
 import lombok.RequiredArgsConstructor;
@@ -63,7 +63,7 @@ public class TripnoteController {
     ) {
         TripnoteDetailDto dto = tripnoteService.getTripnoteDetail(userId, noteId);
 
-        List<PhotoResponseDto> photos = photoService.getPhotosByTripnoteId(userId, noteId);
+        PhotoListResponseDto photos = photoService.getPhotosByTripnoteId(userId, noteId);
 
         return ResponseEntity.ok(TripnoteDetailResponse.from(dto, photos));
     }
@@ -85,6 +85,17 @@ public class TripnoteController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(result);
+    }
+
+    @PatchMapping("/{noteId}/photos/{photoId}/cover")
+    @TripnoteApiDocs.ChangeTripnoteCover
+    public ResponseEntity<?> changeCover(
+            @RequestHeader("X-User-Id") Long userId,
+            @PathVariable Long noteId,
+            @PathVariable Long photoId
+    ) {
+        CoverPhotoResponseDto response = tripnoteService.changeCover(userId, noteId, photoId);
+        return ResponseEntity.ok(response);
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
