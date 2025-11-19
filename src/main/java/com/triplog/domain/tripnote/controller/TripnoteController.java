@@ -87,6 +87,15 @@ public class TripnoteController {
                 .body(result);
     }
 
+    @GetMapping("/{noteId}/photos/cover")
+    @TripnoteApiDocs.GetTripnoteCover
+    public ResponseEntity<CoverPhotoResponseDto> getCoverPhoto(
+            @RequestHeader("X-User-Id") Long userId,
+            @PathVariable Long noteId
+    ) {
+        return ResponseEntity.ok(photoService.getCoverPhoto(userId, noteId));
+    }
+
     @PatchMapping("/{noteId}/photos/{photoId}/cover")
     @TripnoteApiDocs.ChangeTripnoteCover
     public ResponseEntity<?> changeCover(
