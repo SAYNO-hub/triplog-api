@@ -39,7 +39,7 @@ public class PhotoService {
         // 1) 노트 조회 + 소유자 검증
         Tripnote note = tripnoteRepository.findById(noteId)
                 .orElseThrow(() -> new NoSuchElementException(
-                        "트립노트를 찾을 수 없습니다. noteId=" + noteId));
+                        "트립노트를 찾을 수 없습니다. tripnoteId=" + noteId));
 
         if (!note.getUser().getId().equals(userId)) {
             throw new IllegalArgumentException("PHOTO_UPLOAD_FORBIDDEN");

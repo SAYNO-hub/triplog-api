@@ -57,7 +57,7 @@ public class ShareLinkService {
      */
     public ShareLinkResponse createShareLink(Long userId, CreateRequest request) {
 
-        Tripnote note = tripnoteRepository.findById(request.getTripnoteId())
+        Tripnote note = tripnoteRepository.findById(request.getNoteId())
                 .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
 
         if (!note.isOwner(userId)) {
@@ -178,7 +178,7 @@ public class ShareLinkService {
                 .toList();
 
         return PublicSharePhotosResponseDto.builder()
-                .tripnoteId(note.getId())
+                .noteId(note.getId())
                 .photos(photoDtos)
                 .build();
     }

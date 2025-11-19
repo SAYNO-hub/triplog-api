@@ -9,7 +9,7 @@ import java.util.List;
 @Builder
 public class PublicSharePhotosResponseDto {
 
-    private Long tripnoteId;
+    private Long noteId;
     private List<PublicPhotoDto> photos;
 
     @Getter

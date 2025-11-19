@@ -67,7 +67,7 @@ public class TripnoteApiResponseDto {
                     : "";
 
             TripnoteCard card = TripnoteCard.builder()
-                    .tripnoteId(dto.getNoteId())
+                    .noteId(dto.getNoteId())
                     .tDate(dto.getTDate())
                     .title(title)
                     .content(dto.getContentPreview())
@@ -89,7 +89,7 @@ public class TripnoteApiResponseDto {
     @AllArgsConstructor
     @Builder
     public static class TripnoteCard {
-        private Long tripnoteId;
+        private Long noteId;
         private LocalDate tDate;
         private String title;      // "2025.11.02" 같은 카드 제목
         private String content;    // 한두 줄 프리뷰
@@ -124,7 +124,7 @@ public class TripnoteApiResponseDto {
                     .build();
 
             TripnoteDetail detail = TripnoteDetail.builder()
-                    .tripnoteId(dto.getNoteId())
+                    .noteId(dto.getNoteId())
                     .tDate(dto.getTDate())
                     .content(dto.getContent())
                     .trip(tripInfo)
@@ -144,7 +144,7 @@ public class TripnoteApiResponseDto {
     @AllArgsConstructor
     @Builder
     public static class TripnoteDetail {
-        private Long tripnoteId;
+        private Long noteId;
         private LocalDate tDate;
         private String content;
         private TripInfo trip;
