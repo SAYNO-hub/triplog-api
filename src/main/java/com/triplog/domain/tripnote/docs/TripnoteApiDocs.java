@@ -1,7 +1,6 @@
 package com.triplog.domain.tripnote.docs;
 
 import com.triplog.dto.photo.CoverPhotoResponseDto;
-import com.triplog.dto.photo.PhotoListResponseDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -44,6 +43,8 @@ public final class TripnoteApiDocs {
                                 
                 - content: 카드 리스트
                 - page, size: 페이지네이션
+                - coverImageUrl 예시:
+                  https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/{noteId}/{uuid}.jpg
                 """,
             parameters = {
                     @Parameter(name = "page", description = "페이지 번호 (0부터 시작)", example = "0"),
@@ -71,7 +72,7 @@ public final class TripnoteApiDocs {
                                                       "title": "제주도 힐링 여행"
                                                     }
                                                   },
-                                                  "coverPhotoUrl": "https://s3.../cover.jpg",
+                                                  "coverPhotoUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/1/uuid-cover.jpg",
                                                   "photoCount": 4,
                                                   "createdAt": "2025-11-04T10:00:00"
                                                 }
@@ -129,12 +130,13 @@ public final class TripnoteApiDocs {
                                                   "title": "제주도 힐링 여행"
                                                 },
                                                 "photos": [
-                                                  {
-                                                    "photoId": 10,
-                                                    "photoUrl": "https://s3/.../cover.jpg",
-                                                    "isCover": true,
-                                                    "order": 0
-                                                  }
+                                                     {
+                                                       "photoId": 10,
+                                                       "isCover": true,
+                                                       "thumbUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/uuid-thumb.jpg",
+                                                       "detailUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/uuid-detail.jpg",
+                                                       "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/uuid-original.jpg"
+                                                     }
                                                 ],
                                                 "createdAt": "2025-11-04T10:00:00"
                                               }
@@ -227,11 +229,37 @@ public final class TripnoteApiDocs {
                     """
     )
     @ApiResponse(
-            responseCode = "200",
+            responseCode = "201",
             description = "사진 업로드 성공",
             content = @Content(
                     mediaType = "application/json",
-                    schema = @Schema(implementation = PhotoListResponseDto.class)
+                    examples = @ExampleObject(
+                            name = "Upload Tripnote Photos Response",
+                            value = """
+                            {
+                              "tripnoteId": 1,
+                              "coverPhotoId": 10,
+                              "photos": [
+                                {
+                                  "photoId": 10,
+                                  "isCover": true,
+                                  "thumbUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/photo_10_thumb.jpg",
+                                  "detailUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/photo_10_detail.jpg",
+                                  "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/photo_10_original.jpg",
+                                  "createdAt": "2025-11-19T10:00:00"
+                                },
+                                {
+                                  "photoId": 11,
+                                  "isCover": false,
+                                  "thumbUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/photo_11_thumb.jpg",
+                                  "detailUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/photo_11_detail.jpg",
+                                  "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/photo_11_original.jpg",
+                                  "createdAt": "2025-11-19T10:02:00"
+                                }
+                              ]
+                            }
+                            """
+                    )
             )
     )
     @ApiResponse(
@@ -274,6 +302,23 @@ public final class TripnoteApiDocs {
             description = "조회 성공",
             content = @Content(
                     mediaType = "application/json",
+                    examples = @ExampleObject(
+                            name = "Get Tripnote Cover Example",
+                            value = """
+                                    {
+                                        "noteId": 1,
+                                        "coverPhotoId": 10,
+                                        "coverPhoto": {
+                                          "photoId": 10,
+                                          "isCover": true,
+                                          "thumbUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/uuid-thumb.jpg",
+                                          "detailUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/uuid-detail.jpg",
+                                          "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/uuid-original.jpg",
+                                          "createdAt": "2025-11-19T11:01:21.443Z"
+                                        }
+                                    }
+                                    """
+                    ),
                     schema = @Schema(implementation = CoverPhotoResponseDto.class)
             )
     )
@@ -316,20 +361,19 @@ public final class TripnoteApiDocs {
                     examples = @ExampleObject(
                             name = "Change Cover Response Example",
                             value = """
-                        {
-                          "noteId": 1,
-                          "coverPhotoId": 10,
-                          "coverPhoto": {
-                            "photoId": 10,
-                            "originalUrl": "https://dummy-s3/tripnote/original/1/xxx.png",
-                            "coverUrl1200": "https://dummy-s3/tripnote/cover/1/xxx.png",
-                            "thumbUrl320": "https://dummy-s3/tripnote/thumb/1/xxx.png",
-                            "detailUrl1024": "https://dummy-s3/tripnote/detail/1/xxx.png",
-                            "createdAt": "2025-11-19T11:01:21.443Z",
-                            "cover": true
-                          }
-                        }
-                        """
+                                    {
+                                       "noteId": 1,
+                                       "coverPhotoId": 10,
+                                       "coverPhoto": {
+                                         "photoId": 10,
+                                         "isCover": true,
+                                         "thumbUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/uuid-thumb.jpg",
+                                         "detailUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/uuid-detail.jpg",
+                                         "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/uuid-original.jpg",
+                                         "createdAt": "2025-11-19T11:01:21.443Z"
+                                       }
+                                    }  
+                                    """
                     )
             )
     )
