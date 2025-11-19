@@ -5,11 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.UUID;
 
 @Slf4j
@@ -19,23 +22,15 @@ public class S3ImageUploadUtil {
 
     private final S3Client s3Client;
 
-    @Value("${aws.s3.bucket-name:dummy-bucket}")
+    @Value("${aws.s3.bucket-name}")
     private String bucketName;
 
-    @Value("${aws.s3.region:ap-northeast-2}")
+    @Value("${aws.s3.region}")
     private String region;
 
-    @Value("${aws.s3.base-url:https://example.com/dummy}")
+    @Value("${aws.s3.base-url}")
     private String baseUrl;
 
-    public String uploadImage(MultipartFile file, String folder) {
-        // TODO: S3 실제 연동 전까지는 로컬/테스트용 더미 URL만 반환
-        String originalFilename = file.getOriginalFilename() != null
-                ? file.getOriginalFilename()
-                : "no-name";
-
-        return "https://dummy-s3/" + folder + "/" + System.currentTimeMillis() + "-" + originalFilename;
-    }
 
     /**
      * 이미지를 S3에 업로드
@@ -45,33 +40,33 @@ public class S3ImageUploadUtil {
      * @return S3에 저장된 파일의 URL
      * @throws IOException 파일 읽기 실패 시
      */
-//    public String uploadImage(MultipartFile file, String folder) throws IOException {
-//        if (file.isEmpty()) {
-//            throw new IllegalArgumentException("업로드할 파일이 없습니다.");
-//        }
-//
-//        String fileExtension = getFileExtension(file.getOriginalFilename());
-//        String fileName = generateFileName(fileExtension);
-//        String s3Key = folder + "/" + fileName;
-//
-//        try (InputStream inputStream = file.getInputStream()) {
-//            PutObjectRequest putObjectRequest = PutObjectRequest.builder()
-//                    .bucket(bucketName)
-//                    .key(s3Key)
-//                    .contentType(file.getContentType())
-//                    .build();
-//
-//            s3Client.putObject(putObjectRequest, RequestBody.fromInputStream(inputStream, file.getSize()));
-//
-//            String imageUrl = generateImageUrl(s3Key);
-//            log.info("이미지 업로드 성공: {}", imageUrl);
-//            return imageUrl;
-//
-//        } catch (Exception e) {
-//            log.error("S3 이미지 업로드 실패: {}", s3Key, e);
-//            throw new RuntimeException("이미지 업로드에 실패했습니다.", e);
-//        }
-//    }
+    public String uploadImage(MultipartFile file, String folder) throws IOException {
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("업로드할 파일이 없습니다.");
+        }
+
+        String fileExtension = getFileExtension(file.getOriginalFilename());
+        String fileName = generateFileName(fileExtension);
+        String s3Key = folder + "/" + fileName;
+
+        try (InputStream inputStream = file.getInputStream()) {
+            PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+                    .bucket(bucketName)
+                    .key(s3Key)
+                    .contentType(file.getContentType())
+                    .build();
+
+            s3Client.putObject(putObjectRequest, RequestBody.fromInputStream(inputStream, file.getSize()));
+
+            String imageUrl = generateImageUrl(s3Key);
+            log.info("이미지 업로드 성공: {}", imageUrl);
+            return imageUrl;
+
+        } catch (Exception e) {
+            log.error("S3 이미지 업로드 실패: {}", s3Key, e);
+            throw new RuntimeException("이미지 업로드에 실패했습니다.", e);
+        }
+    }
 
     /**
      * S3에서 이미지 다운로드
