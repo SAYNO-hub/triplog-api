@@ -6,7 +6,7 @@ import com.triplog.domain.share.model.ShareLink;
 import com.triplog.domain.share.repository.ShareLinkRepository;
 import com.triplog.domain.tripnote.model.Tripnote;
 import com.triplog.domain.tripnote.repository.TripnoteRepository;
-import com.triplog.dto.photo.PhotoResponseDto;
+import com.triplog.dto.share.PublicSharePhotosResponseDto;
 import com.triplog.dto.share.PublicTripnoteShareResponseDto;
 import com.triplog.dto.share.ShareLinkDto.CreateRequest;
 import com.triplog.dto.share.ShareLinkDto.ShareLinkResponse;
@@ -131,21 +131,55 @@ public class ShareLinkService {
                 .updatedAt(note.getUpdatedAt())
                 .build();
 
-        // 사진: cover 먼저 + 나머지는 createdAt 순
+        // cover = true 우선, 없으면 가장 먼저 업로드된 사진 사용
         List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
 
-        List<PhotoResponseDto> sorted = photos.stream()
+        String coverUrl = photos.stream()
                 .sorted(Comparator
-                        .comparing(Photo::isCover).reversed() // cover = true 먼저
-                        .thenComparing(Photo::getCreatedAt)
-                )
-                .map(PhotoResponseDto::from)
-                .toList();
+                        .comparing(Photo::isCover).reversed()
+                        .thenComparing(Photo::getCreatedAt))
+                .map(Photo::getOriginalUrl)       // TODO: 리사이즈 후 cover_og_1200x630 으로 교체 예정
+                .findFirst()
+                .orElse(null);
 
         return PublicTripnoteShareResponseDto.builder()
-                .tripnote(detailDto)
-                .photos(sorted)
-                .createdAt(link.getCreatedAt())
+                .noteId(note.getId())
+                .tripId(note.getTrip().getId())
+                .tripTitle(note.getTrip().getTitle())
+                .ownerNickname(note.getUser().getNickname())
+                .tDate(note.getTDate())
+                .coverImageUrl(coverUrl)
+                .createdAt(note.getCreatedAt())
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public PublicSharePhotosResponseDto getPublicSharePhotos(String shareToken) {
+
+        ShareLink link = shareLinkRepository.findByShareToken(shareToken)
+                .orElseThrow(() -> new NoSuchElementException("SHARE_LINK_NOT_FOUND"));
+
+        if (link.isExpired()) {
+            throw new IllegalStateException("SHARE_LINK_EXPIRED");
+        }
+
+        Tripnote note = link.getTripnote();
+
+        List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
+
+        List<PublicSharePhotosResponseDto.PublicPhotoDto> photoDtos = photos.stream()
+                .map(photo -> PublicSharePhotosResponseDto.PublicPhotoDto.builder()
+                        .photoId(photo.getId())
+                        .isCover(photo.isCover())
+                        // TODO: 리사이즈 적용 전까지는 originalUrl 재사용
+                        .thumbUrl(photo.getOriginalUrl())
+                        .detailUrl(photo.getOriginalUrl())
+                        .build())
+                .toList();
+
+        return PublicSharePhotosResponseDto.builder()
+                .tripnoteId(note.getId())
+                .photos(photoDtos)
                 .build();
     }
 }
