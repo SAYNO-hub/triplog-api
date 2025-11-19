@@ -1,18 +1,25 @@
 package com.triplog.dto.share;
 
-import com.triplog.dto.photo.PhotoResponseDto;
-import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import lombok.Builder;
 import lombok.Getter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Getter
 @Builder
 public class PublicTripnoteShareResponseDto {
 
-    private TripnoteDetailDto tripnote;
-    private List<PhotoResponseDto> photos;
+    private Long noteId;
+    private Long tripId;
+
+    private String tripTitle;
+    private String ownerNickname;
+
+    private LocalDate tDate;
+
+    // 대표 이미지 1장만
+    private String coverImageUrl;
+
     private LocalDateTime createdAt;
 }
