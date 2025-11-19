@@ -4,8 +4,8 @@ import com.triplog.domain.photo.model.Photo;
 import com.triplog.domain.photo.repository.PhotoRepository;
 import com.triplog.domain.tripnote.model.Tripnote;
 import com.triplog.domain.tripnote.repository.TripnoteRepository;
+import com.triplog.dto.photo.CoverPhotoResponseDto;
 import com.triplog.dto.photo.PhotoListResponseDto;
-import com.triplog.dto.photo.PhotoResponseDto;
 import com.triplog.utils.S3ImageUploadUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -72,20 +73,40 @@ public class PhotoService {
     }
 
     @Transactional(readOnly = true)
-    public List<PhotoResponseDto> getPhotosByTripnoteId(Long userId, Long noteId) {
+    public PhotoListResponseDto getPhotosByTripnoteId(Long userId, Long noteId) {
 
         Tripnote note = tripnoteRepository.findById(noteId)
-                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND. noteId=" + noteId));
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
 
         if (!note.getUser().getId().equals(userId)) {
-            throw new IllegalArgumentException("PHOTO_ACCESS_FORBIDDEN");
+            throw new IllegalArgumentException("TRIPNOTE_ACCESS_DENIED");
         }
 
-        // order 대신 createdAt 기준으로 정렬
+        // 1) createdAt 기준 정렬
         List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
 
-        return photos.stream()
-                .map(PhotoResponseDto::from)
+        // 2) 커버 먼저, 그 다음 createdAt 순으로 다시 정렬
+        List<Photo> sorted = photos.stream()
+                .sorted(Comparator
+                        .comparing(Photo::isCover).reversed()   // isCover = true 먼저
+                        .thenComparing(Photo::getCreatedAt))    // 그 안에서는 업로드 순서
                 .toList();
+
+        return PhotoListResponseDto.from(note.getId(), sorted);
+    }
+
+    @Transactional(readOnly = true)
+    public CoverPhotoResponseDto getCoverPhoto(Long userId, Long noteId) {
+        Tripnote note = tripnoteRepository.findById(noteId)
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
+
+        if (!note.isOwner(userId)) {
+            throw new IllegalArgumentException("TRIPNOTE_ACCESS_DENIED");
+        }
+
+        Photo cover = photoRepository.findCoverByTripnote(note)
+                .orElseThrow(() -> new NoSuchElementException("COVER_PHOTO_NOT_FOUND"));
+
+        return CoverPhotoResponseDto.from(cover, note);
     }
 }
