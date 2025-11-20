@@ -180,4 +180,20 @@ public class S3ImageUploadUtil {
         // 혹시 baseUrl이 바뀌었거나 상대경로로 들어온 경우를 방어
         return url;
     }
+
+    public String uploadBytes(byte[] bytes, String contentType, String folder, String fileName) {
+        String s3Key = folder + "/" + fileName;
+
+        PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+                .bucket(bucketName)
+                .key(s3Key)
+                .contentType(contentType)
+                .build();
+
+        s3Client.putObject(putObjectRequest, RequestBody.fromBytes(bytes));
+
+        String imageUrl = generateImageUrl(s3Key);
+        log.info("이미지 업로드 성공(bytes): {}", imageUrl);
+        return imageUrl;
+    }
 }
