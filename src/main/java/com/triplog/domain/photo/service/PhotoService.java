@@ -125,6 +125,8 @@ public class PhotoService {
             throw new IllegalArgumentException("TRIPNOTE_ACCESS_DENIED");
         }
 
+        boolean wasCover = photo.isCover(); // 삭제 대상이 커버였는지 기억
+
         // 1) S3 객체 삭제
         String s3Key = s3ImageUploadUtil.extractKeyFromUrl(photo.getOriginalUrl());
         if (!s3Key.isEmpty()) {
@@ -135,5 +137,18 @@ public class PhotoService {
 
         // 2) DB Photo 삭제
         photoRepository.delete(photo);
+
+        // 3) 커버 사진이 삭제되었다면 → 남은 사진 중 첫 번째를 새로운 커버로 지정
+        if (wasCover) {
+            // 같은 트립노트의 남은 사진 목록 (업로드 순서 기준)
+            List<Photo> remainingPhotos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
+
+            if (!remainingPhotos.isEmpty()) {
+                // 가장 먼저 업로드된 사진을 새 커버로 지정
+                Photo newCover = remainingPhotos.getFirst();
+                newCover.markAsCover();
+                // 나머지는 false 보장됨
+            }
+        }
     }
 }
