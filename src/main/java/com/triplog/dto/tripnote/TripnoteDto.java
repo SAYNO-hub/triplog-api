@@ -48,5 +48,17 @@ public class TripnoteDto {
 
         // NOTE: 사진 리스트는 PhotoListResponseDto로 분리해서 응답함
         // (TripnoteDetailResponse에서 tripnote + photos를 함께 묶어서 반환)
+
+        public static TripnoteDetailDto from(Tripnote note) {
+            return TripnoteDetailDto.builder()
+                    .noteId(note.getId())
+                    .tDate(note.getTDate())
+                    .tripId(note.getTrip().getId())
+                    .tripTitle(note.getTrip().getTitle())
+                    .content(note.getContent())
+                    .createdAt(note.getCreatedAt())
+                    .updatedAt(note.getUpdatedAt())
+                    .build();
+        }
     }
 }

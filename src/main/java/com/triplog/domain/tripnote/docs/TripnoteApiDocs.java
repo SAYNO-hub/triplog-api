@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.lang.annotation.Documented;
@@ -149,6 +150,28 @@ public final class TripnoteApiDocs {
             }
     )
     public @interface GetTripnoteDetail {}
+
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
+    @Operation(
+            summary = "트립노트 초안 생성",
+            description = """
+                    선택한 여행(trip)과 날짜(tDate)를 기준으로 **비어 있는 트립노트 초안**을 생성합니다.  
+                    - 아직 AI 내용은 없는 상태로 저장됩니다.  
+                    - 응답으로 받은 `noteId` 를 이후  
+                      1) AI 생성 API (`POST /api/trip-notes/ai`)  
+                      2) 사진 업로드 API (`POST /api/trip-notes/{noteId}/photos`)  
+                      에서 이어서 사용합니다.
+                    """
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "트립노트 초안 생성 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청 (존재하지 않는 tripId 등)"),
+            @ApiResponse(responseCode = "403", description = "해당 여행(trip)에 대한 접근 권한 없음"),
+            @ApiResponse(responseCode = "401", description = "인증되지 않은 사용자")
+    })
+    public @interface CreateTripnoteDraft {}
 
     @Documented
     @Target(METHOD)
