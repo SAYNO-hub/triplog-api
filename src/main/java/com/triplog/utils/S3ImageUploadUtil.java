@@ -181,6 +181,17 @@ public class S3ImageUploadUtil {
         return url;
     }
 
+    /**
+     * 바이트 배열 데이터를 S3에 업로드
+     *
+     * <p>이미지를 MultipartFile 형태가 아닌, 리사이징된 byte[] 형태로 바로 업로드할 때 사용됩니다.</p>
+     *
+     * @param bytes        업로드할 이미지의 바이트 배열
+     * @param contentType  이미지 MIME 타입 (image/png, image/jpeg 등)
+     * @param folder       S3 내 저장 폴더 경로 (예: "tripnote/cover/1")
+     * @param fileName     저장될 파일명 (이미 UUID 등이 포함되어 있어야 함)
+     * @return 업로드된 이미지의 전체 S3 URL
+     */
     public String uploadBytes(byte[] bytes, String contentType, String folder, String fileName) {
         String s3Key = folder + "/" + fileName;
 
