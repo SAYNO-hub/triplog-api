@@ -26,6 +26,7 @@ public class PhotoService {
     private final TripnoteRepository tripnoteRepository;
     private final PhotoRepository photoRepository;
     private final S3ImageUploadUtil s3ImageUploadUtil;
+    private final PhotoResizeService photoResizeService;
 
     public PhotoListResponseDto uploadPhotos(Long userId,
                                              Long noteId,
@@ -51,13 +52,13 @@ public class PhotoService {
             throw new IllegalStateException("PHOTO_LIMIT_EXCEEDED");
         }
 
-        boolean hasCover = photoRepository.existsByTripnoteAndIsCoverTrue(note);
+        boolean hasExistingCover = photoRepository.existsByTripnoteAndIsCoverTrue(note);
 
         int coverIdx = 0;
-        if (!hasCover) {
+        if (!hasExistingCover) {
             coverIdx = (coverIndex == null) ? 0 : coverIndex;
             if (coverIdx < 0 || coverIdx >= files.size()) {
-                coverIdx = 0;
+                coverIdx = 0; // 잘못 들어오면 0으로 보정
             }
         }
 
@@ -66,12 +67,20 @@ public class PhotoService {
         for (int i = 0; i < files.size(); i++) {
             MultipartFile file = files.get(i);
 
-            String originalUrl = s3ImageUploadUtil.uploadImage(file, "tripnote/original/" + noteId);
+            PhotoResizeService.ResizedPhotoUrls urls =
+                    photoResizeService.resizeAndUploadAllSizes(file, noteId);
 
-            boolean isCover = !hasCover && (i == coverIdx);
+            boolean isCover = !hasExistingCover && (i == coverIdx);
 
             Photo saved = photoRepository.save(
-                    Photo.createOriginal(note, isCover, originalUrl)
+                    Photo.create(
+                            note,
+                            isCover,
+                            urls.getOriginalUrl(),
+                            urls.getCoverUrl1200(),
+                            urls.getThumbUrl320(),
+                            urls.getDetailUrl1024()
+                    )
             );
             savedPhotos.add(saved);
         }
@@ -111,7 +120,7 @@ public class PhotoService {
             throw new IllegalArgumentException("TRIPNOTE_ACCESS_DENIED");
         }
 
-        Photo cover = photoRepository.findCoverByTripnote(note)
+        Photo cover = photoRepository.findFirstByTripnoteAndIsCoverTrueOrderByCreatedAtAsc(note)
                 .orElseThrow(() -> new NoSuchElementException("COVER_PHOTO_NOT_FOUND"));
 
         return CoverPhotoResponseDto.from(cover, note);
@@ -135,27 +144,31 @@ public class PhotoService {
         boolean wasCover = photo.isCover(); // 삭제 대상이 커버였는지 기억
 
         // 1) S3 객체 삭제
-        String s3Key = s3ImageUploadUtil.extractKeyFromUrl(photo.getOriginalUrl());
-        if (!s3Key.isEmpty()) {
-            s3ImageUploadUtil.deleteImage(s3Key);
-        }
-
-        // TODO: thumb/detail/cover 도 실제로 쓰기 시작하면 여기서 각각 key 추출해서 deleteImage 호출
+        deleteIfExists(photo.getOriginalUrl());
+        deleteIfExists(photo.getCoverUrl1200());
+        deleteIfExists(photo.getThumbUrl320());
+        deleteIfExists(photo.getDetailUrl1024());
 
         // 2) DB Photo 삭제
         photoRepository.delete(photo);
 
         // 3) 커버 사진이 삭제되었다면 → 남은 사진 중 첫 번째를 새로운 커버로 지정
         if (wasCover) {
-            // 같은 트립노트의 남은 사진 목록 (업로드 순서 기준)
             List<Photo> remainingPhotos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
 
             if (!remainingPhotos.isEmpty()) {
-                // 가장 먼저 업로드된 사진을 새 커버로 지정
                 Photo newCover = remainingPhotos.getFirst();
                 newCover.markAsCover();
-                // 나머지는 false 보장됨
             }
+        }
+    }
+
+    private void deleteIfExists(String url) {
+        if (url == null || url.isEmpty()) return;
+
+        String key = s3ImageUploadUtil.extractKeyFromUrl(url);
+        if (key != null && !key.isEmpty()) {
+            s3ImageUploadUtil.deleteImage(key);
         }
     }
 }
