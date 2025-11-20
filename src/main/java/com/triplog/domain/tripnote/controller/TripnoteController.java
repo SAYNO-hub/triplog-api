@@ -32,6 +32,19 @@ public class TripnoteController {
     private final TripnoteService tripnoteService;
     private final PhotoService photoService;
 
+    @PostMapping("/draft")
+    @TripnoteApiDocs.CreateTripnoteDraft
+    public ResponseEntity<TripnoteDetailDto> createTripnoteDraft(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestParam Long tripId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tDate
+    ) {
+        TripnoteDetailDto dto = tripnoteService.createDraft(userId, tripId, tDate);
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(dto);
+    }
+
     @PostMapping("/ai")
     @TripnoteApiDocs.CreateTripnoteWithAI
     public ResponseEntity<TripnoteDetailDto> generateTripnoteWithAI(

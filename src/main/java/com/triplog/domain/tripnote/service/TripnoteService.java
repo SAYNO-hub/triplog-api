@@ -8,6 +8,7 @@ import com.triplog.domain.schedule.ScheduleItemRepository;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.tripnote.model.Tripnote;
+import com.triplog.domain.tripnote.model.TripnoteStatus;
 import com.triplog.domain.tripnote.repository.TripnoteRepository;
 import com.triplog.dto.photo.CoverPhotoResponseDto;
 import com.triplog.dto.photo.PhotoResponseDto;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -97,6 +99,31 @@ public class TripnoteService {
                 .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
 
         return toDetailDto(note);
+    }
+
+    // === 빈 트립노트 생성 ===
+    @Transactional
+    public TripnoteDetailDto createDraft(Long userId, Long tripId, LocalDate tDate) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new NoSuchElementException("TRIP_NOT_FOUND"));
+
+        if (!trip.getUser().getId().equals(userId)) {
+            throw new IllegalArgumentException("TRIP_ACCESS_DENIED");
+        }
+
+        Tripnote note = Tripnote.builder()
+                .user(trip.getUser())
+                .trip(trip)
+                .tDate(tDate)
+                .content(null)                      // 아직 AI 내용 없음
+                .status(TripnoteStatus.DRAFT)       // 초안 상태로 저장
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
+
+        Tripnote saved = tripnoteRepository.save(note);
+
+        return TripnoteDetailDto.from(saved);
     }
 
     // === AI 트립노트 생성 ===

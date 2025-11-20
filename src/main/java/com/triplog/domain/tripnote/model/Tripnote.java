@@ -3,9 +3,7 @@ package com.triplog.domain.tripnote.model;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.user.model.User;
 import jakarta.persistence.*;
-import lombok.AccessLevel;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -13,6 +11,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Getter
+@Builder
+@AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "ai_tripnotes")
@@ -56,7 +56,7 @@ public class Tripnote {
         note.trip = trip;
         note.user = user;
         note.tDate = tDate;
-        note.status = TripnoteStatus.PENDING; // 생성 직후에는 일단 PENDING
+        note.status = TripnoteStatus.DRAFT; // 생성 직후에는 일단 PENDING
         return note;
     }
 
@@ -64,12 +64,7 @@ public class Tripnote {
     public void complete(String content, String rawJson) {
         this.content = content;
         this.rawJson = rawJson;
-        this.status = TripnoteStatus.DONE;
-    }
-
-    public void fail(String message) {
-        this.status = TripnoteStatus.FAILED;
-        this.rawJson = message; // 필요하면 별도 필드로 분리
+        this.status = TripnoteStatus.GENERATED;
     }
 
     public boolean isOwner(Long userId) {
