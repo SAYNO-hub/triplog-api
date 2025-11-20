@@ -48,6 +48,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-mail'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	implementation 'software.amazon.awssdk:s3:2.25.0'
+    implementation 'net.coobird:thumbnailator:0.4.20'
 }
 
 tasks.named('test') {
