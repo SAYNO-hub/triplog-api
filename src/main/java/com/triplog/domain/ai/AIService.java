@@ -2,6 +2,8 @@ package com.triplog.domain.ai;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.triplog.domain.place.Place;
+import com.triplog.domain.place.PlaceRepository;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.wishlist.WishlistItem;
@@ -16,6 +18,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -30,6 +34,7 @@ public class AIService {
     private final AIMessageRepository messageRepository;
     private final TripRepository tripRepository;
     private final WishlistItemRepository wishlistItemRepository;
+    private final PlaceRepository placeRepository;
     private final ScheduleService scheduleService;
     private final OpenAIClient openAIClient;
     private final KakaoLocalClient kakaoLocalClient;
@@ -49,6 +54,19 @@ public class AIService {
         } else {
             // "오늘 포함" 선택된 항목만 가져오기
             wishlistItems = wishlistItemRepository.findByTripAndIsSelectedForToday(trip, true);
+        }
+
+        // 위시리스트가 부족하면 자동 추천 (최소 5개 권장)
+        final int MIN_WISHLIST_ITEMS = 5;
+        if (wishlistItems.size() < MIN_WISHLIST_ITEMS) {
+            log.info("위시리스트 항목이 {}개로 부족하여 자동 추천 시작: tripId={}, destination={}",
+                wishlistItems.size(), tripId, trip.getDestination());
+
+            List<WishlistItem> autoRecommended = autoRecommendPlaces(trip, MIN_WISHLIST_ITEMS - wishlistItems.size());
+            wishlistItems = new ArrayList<>(wishlistItems);
+            wishlistItems.addAll(autoRecommended);
+
+            log.info("자동 추천 완료: {}개 장소 추가됨, 총 위시리스트={}개", autoRecommended.size(), wishlistItems.size());
         }
 
         // 컨텍스트 생성
@@ -109,10 +127,13 @@ public class AIService {
                     if (content != null && !content.isEmpty()) {
                         responseBuffer.append(content);
 
-                        // 텍스트 청크 전송
+                        // CHAT 이벤트 전송 (텍스트 스트리밍)
                         onEvent.accept(Map.of(
-                            "type", "text_chunk",
-                            "data", content
+                            "type", "CHAT",
+                            "data", Map.of(
+                                "text", content,
+                                "index", responseBuffer.length()
+                            )
                         ));
 
                         // JSON 데이터 추출 시도
@@ -131,12 +152,36 @@ public class AIService {
                     // JSON 장소 정보 추출
                     Map<String, Object> structuredData = extractStructuredData(jsonBuffer.toString());
 
+                    // MARKER 이벤트 전송 (장소 정보가 있으면)
+                    if (structuredData != null && structuredData.containsKey("scheduleItems")) {
+                        List<Map<String, Object>> scheduleItems =
+                            (List<Map<String, Object>>) structuredData.get("scheduleItems");
+
+                        for (int i = 0; i < scheduleItems.size(); i++) {
+                            Map<String, Object> item = scheduleItems.get(i);
+
+                            // MARKER 이벤트 발송 (지도 마커용)
+                            Map<String, Object> markerData = new HashMap<>();
+                            markerData.put("wishlistId", item.get("wishlistId"));
+                            markerData.put("name", item.getOrDefault("placeName", "알 수 없음"));
+                            markerData.put("lat", item.getOrDefault("lat", 0.0));
+                            markerData.put("lng", item.getOrDefault("lng", 0.0));
+                            markerData.put("order", i + 1);
+                            markerData.put("description", item.getOrDefault("aiComment", ""));
+
+                            onEvent.accept(Map.of(
+                                "type", "MARKER",
+                                "data", markerData
+                            ));
+                        }
+                    }
+
                     // AI 응답 저장
                     saveAIMessage(conversation, fullResponse, structuredData);
 
-                    // 완료 이벤트 전송
+                    // DONE 이벤트 전송 (스트림 종료)
                     onEvent.accept(Map.of(
-                        "type", "completed",
+                        "type", "DONE",
                         "data", Map.of(
                             "message", "응답 완료",
                             "hasStructuredData", structuredData != null
@@ -157,34 +202,200 @@ public class AIService {
 
     /**
      * AI 일정 적용 (DB에 저장)
+     *
+     * @param conversationId 대화 ID
+     * @param date 일정 날짜
+     * @param wishlistIds 위시리스트 ID 목록 (visitOrder 순서대로) - 방식 1
+     * @param aiMessageId AI 메시지 ID (structuredData에서 자동 추출) - 방식 2
      */
     @Transactional
-    public void applySchedule(Long conversationId) {
+    public void applySchedule(Long conversationId, LocalDate date, List<Long> wishlistIds, Long aiMessageId) {
         AIConversation conversation = getConversationById(conversationId);
+        Long tripId = conversation.getTrip().getId();
 
-        // 최신 AI 메시지 조회
-        AIMessage latestAIMessage = messageRepository
-            .findFirstByConversationAndRoleOrderByCreatedAtDesc(
-                conversation, AIMessage.Role.AI)
-            .orElseThrow(() -> new IllegalStateException("AI 메시지가 없습니다"));
-
-        if (latestAIMessage.getStructuredData() == null) {
-            throw new IllegalStateException("생성된 일정이 없습니다");
+        // 방식 2: aiMessageId로 자동 추출
+        if (aiMessageId != null) {
+            log.info("aiMessageId를 사용한 일정 적용: conversationId={}, aiMessageId={}", conversationId, aiMessageId);
+            wishlistIds = extractWishlistIdsFromMessage(aiMessageId);
         }
 
-        // structured_data에서 장소 정보 추출
-        Map<String, Object> structuredData = latestAIMessage.getStructuredData();
-        List<Map<String, Object>> scheduleItems = (List<Map<String, Object>>) structuredData.get("scheduleItems");
+        // 검증
+        if (wishlistIds == null || wishlistIds.isEmpty()) {
+            throw new IllegalArgumentException("위시리스트 ID 목록이 비어있습니다. aiMessageId 또는 wishlistIds 중 하나는 필수입니다.");
+        }
 
-        if (scheduleItems == null || scheduleItems.isEmpty()) {
-            throw new IllegalStateException("일정 데이터가 비어있습니다");
+        // wishlistIds를 순서대로 조회
+        List<WishlistItem> wishlistItems = wishlistItemRepository.findAllById(wishlistIds);
+
+        if (wishlistItems.size() != wishlistIds.size()) {
+            throw new IllegalArgumentException("일부 위시리스트 항목을 찾을 수 없습니다");
+        }
+
+        // wishlistIds 순서대로 정렬 (중요: AI가 추천한 순서를 유지)
+        Map<Long, WishlistItem> wishlistMap = wishlistItems.stream()
+            .collect(Collectors.toMap(WishlistItem::getId, item -> item));
+
+        List<WishlistItem> orderedWishlistItems = wishlistIds.stream()
+            .map(wishlistMap::get)
+            .toList();
+
+        // Schedule 생성을 위한 데이터 준비
+        List<Map<String, Object>> scheduleItems = new ArrayList<>();
+        for (int i = 0; i < orderedWishlistItems.size(); i++) {
+            WishlistItem wishlistItem = orderedWishlistItems.get(i);
+            Map<String, Object> scheduleItem = new HashMap<>();
+
+            scheduleItem.put("placeId", wishlistItem.getPlace().getId());
+            scheduleItem.put("visitOrder", i + 1); // 배열 인덱스 + 1
+            // arrivalTime과 durationMinutes는 null로 설정 (프론트엔드에서 나중에 설정 가능)
+            scheduleItem.put("arrivalTime", null);
+            scheduleItem.put("durationMinutes", null);
+            scheduleItem.put("aiComment", null);
+
+            scheduleItems.add(scheduleItem);
         }
 
         // ScheduleService를 통해 일괄 추가
-        Long tripId = conversation.getTrip().getId();
         scheduleService.batchAddScheduleItems(tripId, scheduleItems);
 
-        log.info("AI 일정 적용 완료: conversationId={}, items={}", conversationId, scheduleItems.size());
+        log.info("AI 일정 적용 완료: conversationId={}, wishlistIds={}, items={}",
+            conversationId, wishlistIds, scheduleItems.size());
+    }
+
+    /**
+     * AI 메시지에서 wishlistIds 추출
+     *
+     * @param aiMessageId AI 메시지 ID
+     * @return wishlistIds 목록 (visitOrder 순서대로)
+     */
+    private List<Long> extractWishlistIdsFromMessage(Long aiMessageId) {
+        AIMessage message = messageRepository.findById(aiMessageId)
+            .orElseThrow(() -> new IllegalArgumentException("AI 메시지를 찾을 수 없습니다: " + aiMessageId));
+
+        // structuredData가 없으면 에러
+        Map<String, Object> structuredData = message.getStructuredData();
+        if (structuredData == null || structuredData.isEmpty()) {
+            throw new IllegalArgumentException("해당 AI 메시지에 일정 데이터가 없습니다. structuredData가 비어있습니다.");
+        }
+
+        // scheduleItems 추출
+        Object scheduleItemsObj = structuredData.get("scheduleItems");
+        if (!(scheduleItemsObj instanceof List)) {
+            throw new IllegalArgumentException("해당 AI 메시지에 scheduleItems가 없습니다.");
+        }
+
+        List<Map<String, Object>> scheduleItems = (List<Map<String, Object>>) scheduleItemsObj;
+        if (scheduleItems.isEmpty()) {
+            throw new IllegalArgumentException("scheduleItems가 비어있습니다.");
+        }
+
+        // wishlistId 추출 (visitOrder 순서대로 - Stream API 사용)
+        List<Long> wishlistIds = scheduleItems.stream()
+            .map(item -> {
+                Object wishlistIdObj = item.get("wishlistId");
+                if (wishlistIdObj == null) {
+                    throw new IllegalArgumentException("scheduleItems에 wishlistId가 없습니다.");
+                }
+                if (!(wishlistIdObj instanceof Number)) {
+                    throw new IllegalArgumentException("wishlistId가 숫자가 아닙니다: " + wishlistIdObj);
+                }
+                return ((Number) wishlistIdObj).longValue();
+            })
+            .toList();
+
+        log.info("AI 메시지에서 wishlistIds 추출 완료: aiMessageId={}, wishlistIds={}", aiMessageId, wishlistIds);
+        return wishlistIds;
+    }
+
+    /**
+     * 위시리스트 자동 추천 (Kakao API로 인기 장소 검색 후 자동 추가)
+     *
+     * @param trip 여행 정보
+     * @param count 추천할 장소 개수
+     * @return 자동 추가된 위시리스트 항목 목록
+     */
+    @Transactional
+    public List<WishlistItem> autoRecommendPlaces(Trip trip, int count) {
+        String destination = trip.getDestination();
+        if (destination == null || destination.trim().isEmpty()) {
+            log.warn("여행 목적지가 없어 자동 추천을 건너뜁니다: tripId={}", trip.getId());
+            return new ArrayList<>();
+        }
+
+        List<WishlistItem> recommendedItems = new ArrayList<>();
+
+        try {
+            // 1. Kakao 키워드 검색 (목적지 + 관광지/명소)
+            String searchKeyword = destination + " 관광지";
+            KakaoLocalClient.SearchResponse searchResponse = kakaoLocalClient.searchByKeyword(
+                searchKeyword,
+                null, null,  // x, y 좌표
+                null,         // radius
+                1,            // 첫 페이지
+                Math.min(count, 15)  // 최대 15개
+            );
+
+            if (searchResponse.getDocuments() == null || searchResponse.getDocuments().isEmpty()) {
+                log.warn("Kakao 검색 결과 없음: destination={}, keyword={}", destination, searchKeyword);
+                return recommendedItems;
+            }
+
+            // 2. 각 검색 결과를 Place + WishlistItem으로 저장
+            int addedCount = 0;
+            for (KakaoLocalClient.PlaceDocument doc : searchResponse.getDocuments()) {
+                if (addedCount >= count) break;
+
+                try {
+                    // Place 존재 여부 확인
+                    Place place = placeRepository.findByExternalPlaceId(doc.getId())
+                        .orElseGet(() -> {
+                            // Place가 없으면 새로 생성
+                            Place newPlace = Place.builder()
+                                .externalPlaceId(doc.getId())
+                                .placeName(doc.getPlaceName())
+                                .address(doc.getAddressName())
+                                .latitude(doc.getY() != null ? new BigDecimal(doc.getY()) : BigDecimal.ZERO)
+                                .longitude(doc.getX() != null ? new BigDecimal(doc.getX()) : BigDecimal.ZERO)
+                                .category(parseKakaoCategory(doc.getCategoryName()))
+                                .phone(doc.getPhone())
+                                .build();
+
+                            return placeRepository.save(newPlace);
+                        });
+
+                    // 이미 위시리스트에 있는지 확인 (중복 방지)
+                    if (wishlistItemRepository.existsByTripAndPlace(trip, place)) {
+                        log.debug("이미 위시리스트에 존재하는 장소 건너뜀: {}", place.getPlaceName());
+                        continue;
+                    }
+
+                    // WishlistItem 생성 (isAiSuggested=true)
+                    WishlistItem wishlistItem = WishlistItem.builder()
+                        .trip(trip)
+                        .place(place)
+                        .isAiSuggested(true)  // AI가 자동 추천한 항목임을 표시
+                        .isSelectedForToday(false)
+                        .isScheduled(false)
+                        .build();
+
+                    WishlistItem saved = wishlistItemRepository.save(wishlistItem);
+                    recommendedItems.add(saved);
+                    addedCount++;
+
+                    log.info("자동 추천 장소 추가: {} (wishlistId={})", place.getPlaceName(), saved.getId());
+
+                } catch (Exception e) {
+                    log.error("장소 추가 실패: {}", doc.getPlaceName(), e);
+                }
+            }
+
+            log.info("총 {}개 장소 자동 추천 완료: destination={}", recommendedItems.size(), destination);
+
+        } catch (Exception e) {
+            log.error("Kakao API 호출 실패: destination={}", destination, e);
+        }
+
+        return recommendedItems;
     }
 
     /**
@@ -321,15 +532,17 @@ public class AIService {
             2. 그 다음 시간순으로 각 장소를 방문하는 일정을 작성하세요
             3. 마지막에 반드시 JSON 배열 형식으로 상세 일정을 작성하세요
 
-            JSON 형식:
+            JSON 형식 (필수 필드 포함):
             [
               {
                 "visitOrder": 1,
-                "placeId": 장소ID,
-                "placeName": "장소명",
+                "wishlistId": 위시리스트ID,
+                "placeName": "경복궁",
+                "lat": 37.5796,
+                "lng": 126.977,
                 "arrivalTime": "09:00",
                 "durationMinutes": 120,
-                "aiComment": "추천 이유 또는 팁"
+                "aiComment": "조선 왕궁의 역사를 느낄 수 있는 곳"
               }
             ]
 
@@ -341,7 +554,11 @@ public class AIService {
             - 점심/저녁 시간대(12:00-13:30, 18:00-19:30)에는 식당 배치
             - 사용자의 요구사항을 최대한 반영
 
-            주의: JSON 배열은 반드시 포함되어야 하며, placeId는 제공된 장소 목록의 ID를 정확히 사용하세요.
+            중요사항:
+            - JSON 배열은 반드시 포함되어야 합니다
+            - wishlistId는 제공된 위시리스트 목록의 ID를 정확히 사용하세요
+            - placeName, lat(위도), lng(경도) 필드는 필수입니다
+            - 좌표는 실제 장소의 정확한 좌표를 사용하세요
             """;
 
         String userPrompt = String.format("""
@@ -484,14 +701,29 @@ public class AIService {
             3. 카테고리 균형 (관광지, 맛집, 카페)
             4. 여행 스타일에 맞는 일정 밀도
             5. 당일치기 여행이므로 하루 일정만 작성
+            6. 사용자가 장소 추천을 요청하면 실제 존재하는 인기 명소를 추천하고 좌표를 포함하세요
 
             응답 형식:
             1. 친근한 설명
-            2. 시간순 일정
-            3. JSON 형식의 장소 정보 (한 줄씩)
+            2. 시간순 일정 설명
+            3. 마지막에 반드시 JSON 배열 형식으로 상세 일정을 작성
 
-            JSON 형식 예시:
-            {"visitOrder":1,"placeId":123,"arrivalTime":"09:00","durationMinutes":120,"aiComment":"벚꽃 명소"}
+            JSON 형식 (필수 필드 포함):
+            [
+              {
+                "visitOrder": 1,
+                "wishlistId": 위시리스트ID,
+                "placeName": "경복궁",
+                "lat": 37.5796,
+                "lng": 126.977,
+                "arrivalTime": "09:00",
+                "durationMinutes": 120,
+                "aiComment": "조선 왕궁의 역사를 느낄 수 있는 곳"
+              }
+            ]
+
+            중요: JSON에는 반드시 wishlistId, placeName, lat(위도), lng(경도) 필드가 포함되어야 합니다.
+            좌표는 실제 장소의 정확한 좌표를 사용하세요.
             """,
             trip.getDestination(),
             context.get("travelDate"),
