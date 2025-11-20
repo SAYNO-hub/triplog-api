@@ -68,6 +68,16 @@ public class TripnoteController {
         return ResponseEntity.ok(TripnoteDetailResponse.from(dto, photos));
     }
 
+    @GetMapping("/{noteId}/photos")
+    @TripnoteApiDocs.GetTripnotePhotos
+    public ResponseEntity<PhotoListResponseDto> getPhotos(
+            @RequestHeader("X-User-Id") Long userId,
+            @PathVariable Long noteId
+    ) {
+        PhotoListResponseDto response = photoService.getPhotosByTripnoteId(userId, noteId);
+        return ResponseEntity.ok(response);
+    }
+
     @PostMapping(
             value = "/{noteId}/photos",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
