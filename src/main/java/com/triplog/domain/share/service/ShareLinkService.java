@@ -10,7 +10,6 @@ import com.triplog.dto.share.PublicSharePhotosResponseDto;
 import com.triplog.dto.share.PublicTripnoteShareResponseDto;
 import com.triplog.dto.share.ShareLinkDto.CreateRequest;
 import com.triplog.dto.share.ShareLinkDto.ShareLinkResponse;
-import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -121,24 +120,13 @@ public class ShareLinkService {
 
         Tripnote note = link.getTripnote();
 
-        TripnoteDetailDto detailDto = TripnoteDetailDto.builder()
-                .noteId(note.getId())
-                .tDate(note.getTDate())
-                .tripId(note.getTrip().getId())
-                .tripTitle(note.getTrip().getTitle())
-                .content(note.getContent())
-                .createdAt(note.getCreatedAt())
-                .updatedAt(note.getUpdatedAt())
-                .build();
-
-        // cover = true 우선, 없으면 가장 먼저 업로드된 사진 사용
         List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
 
         String coverUrl = photos.stream()
                 .sorted(Comparator
                         .comparing(Photo::isCover).reversed()
                         .thenComparing(Photo::getCreatedAt))
-                .map(Photo::getOriginalUrl)       // TODO: 리사이즈 후 cover_og_1200x630 으로 교체 예정
+                .map(p -> p.getCoverUrl1200() != null ? p.getCoverUrl1200() : p.getOriginalUrl())
                 .findFirst()
                 .orElse(null);
 
@@ -166,14 +154,17 @@ public class ShareLinkService {
         Tripnote note = link.getTripnote();
 
         List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
-
         List<PublicSharePhotosResponseDto.PublicPhotoDto> photoDtos = photos.stream()
+                .sorted(Comparator
+                        .comparing(Photo::isCover).reversed()
+                        .thenComparing(Photo::getCreatedAt))
                 .map(photo -> PublicSharePhotosResponseDto.PublicPhotoDto.builder()
                         .photoId(photo.getId())
                         .isCover(photo.isCover())
-                        // TODO: 리사이즈 적용 전까지는 originalUrl 재사용
-                        .thumbUrl(photo.getOriginalUrl())
-                        .detailUrl(photo.getOriginalUrl())
+                        .originalUrl(photo.getOriginalUrl())
+                        .coverUrl1200(photo.getCoverUrl1200())
+                        .detailUrl1024(photo.getDetailUrl1024())
+                        .thumbUrl320(photo.getThumbUrl320())
                         .build())
                 .toList();
 
