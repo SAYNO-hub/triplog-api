@@ -23,10 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.NoSuchElementException;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -38,7 +35,7 @@ public class TripnoteService {
     private final TripnoteRepository tripnoteRepository;
     private final PhotoRepository photoRepository;
 
-    private final OpenAIClient openAIClient; // TODO : 우선 석현님 거로 진행
+    private final OpenAIClient openAIClient;
     private final ObjectMapper objectMapper;
 
     // === System Prompt ===
@@ -74,7 +71,24 @@ public class TripnoteService {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "tDate"));
         Page<Tripnote> notes = tripnoteRepository.findByUserId(userId, pageable);
 
-        return notes.map(this::toSummaryDto);
+        return notes.map(note -> {
+            List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
+
+            int photoCount = photos.size();
+
+            List<Photo> sorted = photos.stream()
+                    .sorted(Comparator
+                            .comparing(Photo::isCover).reversed()
+                            .thenComparing(Photo::getCreatedAt))
+                    .toList();
+
+            String coverUrl = sorted.stream()
+                    .map(p -> p.getCoverUrl1200() != null ? p.getCoverUrl1200() : p.getOriginalUrl())
+                    .findFirst()
+                    .orElse(null);
+
+            return TripnoteSummaryDto.from(note, coverUrl, photoCount);
+        });
     }
 
     @Transactional(readOnly = true)
@@ -282,14 +296,31 @@ public class TripnoteService {
             preview = preview.substring(0, 80) + "...";
         }
 
+        List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
+        int photoCount = photos.size();
+
+        String coverUrl = photos.stream()
+                .sorted(Comparator
+                        .comparing(Photo::isCover).reversed()
+                        .thenComparing(Photo::getCreatedAt))
+                // 우선순위: coverUrl1200 > detailUrl1024 > thumbUrl320 > originalUrl
+                .map(photo -> {
+                    if (photo.getCoverUrl1200() != null) return photo.getCoverUrl1200();
+                    if (photo.getDetailUrl1024() != null) return photo.getDetailUrl1024();
+                    if (photo.getThumbUrl320() != null) return photo.getThumbUrl320();
+                    return photo.getOriginalUrl();
+                })
+                .findFirst()
+                .orElse(null);
+
         return TripnoteSummaryDto.builder()
                 .noteId(note.getId())
                 .tDate(note.getTDate())
                 .tripId(note.getTrip().getId())
                 .tripTitle(note.getTrip().getTitle())
                 .contentPreview(preview)
-                .coverPhotoUrl(null) // TODO: photo 붙이면서 채우기
-                .photoCount(0)       // TODO
+                .coverPhotoUrl(coverUrl)
+                .photoCount(photoCount)
                 .createdAt(note.getCreatedAt())
                 .build();
     }
