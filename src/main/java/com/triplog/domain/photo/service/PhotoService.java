@@ -109,4 +109,31 @@ public class PhotoService {
 
         return CoverPhotoResponseDto.from(cover, note);
     }
+
+    @Transactional
+    public void deletePhoto(Long userId, Long noteId, Long photoId) {
+        Photo photo = photoRepository.findById(photoId)
+                .orElseThrow(() -> new NoSuchElementException("PHOTO_NOT_FOUND"));
+
+        Tripnote note = photo.getTripnote();
+
+        if (!note.getId().equals(noteId)) {
+            throw new IllegalArgumentException("PHOTO_NOT_IN_TRIPNOTE");
+        }
+
+        if (!note.isOwner(userId)) {
+            throw new IllegalArgumentException("TRIPNOTE_ACCESS_DENIED");
+        }
+
+        // 1) S3 객체 삭제
+        String s3Key = s3ImageUploadUtil.extractKeyFromUrl(photo.getOriginalUrl());
+        if (!s3Key.isEmpty()) {
+            s3ImageUploadUtil.deleteImage(s3Key);
+        }
+
+        // TODO: thumb/detail/cover 도 실제로 쓰기 시작하면 여기서 각각 key 추출해서 deleteImage 호출
+
+        // 2) DB Photo 삭제
+        photoRepository.delete(photo);
+    }
 }

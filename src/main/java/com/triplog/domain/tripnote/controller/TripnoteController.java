@@ -87,6 +87,17 @@ public class TripnoteController {
                 .body(result);
     }
 
+    @DeleteMapping("/{noteId}/photos/{photoId}")
+    @TripnoteApiDocs.DeleteTripnotePhoto
+    public ResponseEntity<Void> deletePhoto(
+            @RequestHeader("X-User-Id") Long userId,
+            @PathVariable Long noteId,
+            @PathVariable Long photoId
+    ) {
+        photoService.deletePhoto(userId, noteId, photoId);
+        return ResponseEntity.noContent().build(); // 204 No Content
+    }
+
     @GetMapping("/{noteId}/photos/cover")
     @TripnoteApiDocs.GetTripnoteCover
     public ResponseEntity<CoverPhotoResponseDto> getCoverPhoto(
