@@ -1,5 +1,6 @@
 package com.triplog.dto.tripnote;
 
+import com.triplog.domain.tripnote.model.Tripnote;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -16,9 +17,22 @@ public class TripnoteDto {
         private String tripTitle;
         private Long tripId;
         private String contentPreview;   // 앞부분 1~2줄 정도
-        private String coverPhotoUrl;    // TODO: photo 붙이면서 채우기
-        private int photoCount;          // TODO
+        private String coverPhotoUrl;
+        private int photoCount;
         private LocalDateTime createdAt;
+
+        public static TripnoteSummaryDto from(Tripnote note, String coverUrl, int photoCount) {
+            return TripnoteSummaryDto.builder()
+                    .noteId(note.getId())
+                    .tDate(note.getTDate())
+                    .tripTitle(note.getTrip().getTitle())
+                    .tripId(note.getTrip().getId())
+                    .contentPreview(note.getContent())
+                    .coverPhotoUrl(coverUrl)
+                    .photoCount(photoCount)
+                    .createdAt(note.getCreatedAt())
+                    .build();
+        }
     }
 
     @Getter
@@ -31,6 +45,8 @@ public class TripnoteDto {
         private String content;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
-        // TODO: photos 리스트는 photo 설계 때 추가
+
+        // NOTE: 사진 리스트는 PhotoListResponseDto로 분리해서 응답함
+        // (TripnoteDetailResponse에서 tripnote + photos를 함께 묶어서 반환)
     }
 }
