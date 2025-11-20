@@ -32,23 +32,33 @@ public class PhotoService {
                                              List<MultipartFile> files,
                                              Integer coverIndex) throws IOException {
 
+        Tripnote note = tripnoteRepository.findById(noteId)
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
+
+        if (!note.isOwner(userId)) {
+            throw new IllegalArgumentException("PHOTO_UPLOAD_FORBIDDEN");
+        }
+
         if (files == null || files.isEmpty()) {
             throw new IllegalArgumentException("NO_FILES_UPLOADED");
         }
 
-        // 1) 노트 조회 + 소유자 검증
-        Tripnote note = tripnoteRepository.findById(noteId)
-                .orElseThrow(() -> new NoSuchElementException(
-                        "트립노트를 찾을 수 없습니다. tripnoteId=" + noteId));
+        long existingCount = photoRepository.countByTripnote(note);
+        int newCount = files.size();
 
-        if (!note.getUser().getId().equals(userId)) {
-            throw new IllegalArgumentException("PHOTO_UPLOAD_FORBIDDEN");
+        int MAX_PHOTO_COUNT_PER_NOTE = 9;
+        if (existingCount + newCount > MAX_PHOTO_COUNT_PER_NOTE) {
+            throw new IllegalStateException("PHOTO_LIMIT_EXCEEDED");
         }
 
-        // 2) coverIndex 보정
-        int coverIdx = (coverIndex == null) ? 0 : coverIndex;
-        if (coverIdx < 0 || coverIdx >= files.size()) {
-            coverIdx = 0;
+        boolean hasCover = photoRepository.existsByTripnoteAndIsCoverTrue(note);
+
+        int coverIdx = 0;
+        if (!hasCover) {
+            coverIdx = (coverIndex == null) ? 0 : coverIndex;
+            if (coverIdx < 0 || coverIdx >= files.size()) {
+                coverIdx = 0;
+            }
         }
 
         List<Photo> savedPhotos = new ArrayList<>();
@@ -56,19 +66,16 @@ public class PhotoService {
         for (int i = 0; i < files.size(); i++) {
             MultipartFile file = files.get(i);
 
-            // 3) 원본만 S3 업로드
             String originalUrl = s3ImageUploadUtil.uploadImage(file, "tripnote/original/" + noteId);
 
-            boolean isCover = (i == coverIdx);
+            boolean isCover = !hasCover && (i == coverIdx);
 
             Photo saved = photoRepository.save(
                     Photo.createOriginal(note, isCover, originalUrl)
             );
-
             savedPhotos.add(saved);
         }
 
-        // 4) 업로드 결과 DTO 변환
         return PhotoListResponseDto.from(savedPhotos);
     }
 
