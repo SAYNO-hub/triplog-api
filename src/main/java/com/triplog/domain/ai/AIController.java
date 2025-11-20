@@ -1,5 +1,6 @@
 package com.triplog.domain.ai;
 
+import com.triplog.dto.AIApplySchedulesRequest;
 import com.triplog.dto.AIConversationStartRequest;
 import com.triplog.dto.AIScheduleRecommendRequest;
 import com.triplog.dto.PlaceRecommendationRequest;
@@ -163,7 +164,7 @@ public class AIController {
                         data: {"delta":"여행지를 "}
 
                         event: MARKER
-                        data: {"placeId":123,"name":"성산일출봉","lat":33.4583,"lng":126.9425}
+                        data: {"wishlistId":123,"name":"성산일출봉","lat":33.4583,"lng":126.9425,"order":1}
 
                         event: DONE
                         data: {"messageId":456}
@@ -191,12 +192,13 @@ public class AIController {
                 String eventType = (String) event.get("type");
                 Object eventData = event.get("data");
 
+                // SSE 표준 포맷으로 전송: MediaType 명시로 JSON 직렬화 보장
                 emitter.send(SseEmitter.event()
                     .name(eventType)
-                    .data(eventData));
+                    .data(eventData, MediaType.APPLICATION_JSON));
 
                 // 완료 또는 에러 시 emitter 종료
-                if ("completed".equals(eventType) || "error".equals(eventType)) {
+                if ("DONE".equals(eventType) || "error".equals(eventType)) {
                     emitter.complete();
                 }
 
@@ -298,9 +300,18 @@ public class AIController {
         description = """
             AI가 대화를 통해 추천한 일정을 실제 여행 스케줄로 확정합니다.
 
-            - 대화 중 AI가 제안한 일정이 Schedule 테이블에 저장됩니다
-            - 방문 순서(visitOrder), 도착 시간, 예상 소요 시간 등이 자동 설정됩니다
+            - 프론트엔드에서 AI가 추천한 순서대로 wishlistId 배열을 전달합니다
+            - 배열 순서대로 visitOrder가 1부터 자동 설정됩니다
+            - wishlistId에서 placeId를 조회하여 Schedule이 생성됩니다
             - 확정 후에는 일반 일정 API로 수정/삭제가 가능합니다
+
+            **요청 예시:**
+            ```json
+            {
+              "date": "2025-11-20",
+              "wishlistIds": [45, 23, 67, 12]
+            }
+            ```
             """
     )
     @SecurityRequirement(name = "")
@@ -314,27 +325,40 @@ public class AIController {
                     value = """
                         {
                           "conversationId": 123,
-                          "message": "일정이 확정되었습니다"
+                          "message": "일정이 확정되었습니다",
+                          "scheduleCount": 4
                         }
                         """
                 )
             )
         ),
         @ApiResponse(responseCode = "404", description = "대화를 찾을 수 없음"),
-        @ApiResponse(responseCode = "400", description = "확정할 일정이 없음")
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 (wishlistIds 누락 등)")
     })
     @PostMapping("/conversations/{conversationId}/apply-schedules")
     public ResponseEntity<Map<String, Object>> applySchedule(
         @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
-        @Parameter(description = "대화 ID", required = true) @PathVariable Long conversationId
+        @Parameter(description = "대화 ID", required = true) @PathVariable Long conversationId,
+        @Parameter(description = "일정 확정 요청 정보", required = true) @Valid @RequestBody AIApplySchedulesRequest request
     ) {
-        log.info("AI 일정 확정: tripId={}, conversationId={}", tripId, conversationId);
+        log.info("AI 일정 확정: tripId={}, conversationId={}, date={}, wishlistIds={}, aiMessageId={}",
+            tripId, conversationId, request.getDate(), request.getWishlistIds(), request.getAiMessageId());
 
-        aiService.applySchedule(conversationId);
+        // aiMessageId 또는 wishlistIds 중 하나는 필수
+        if ((request.getWishlistIds() == null || request.getWishlistIds().isEmpty()) && request.getAiMessageId() == null) {
+            throw new IllegalArgumentException("wishlistIds 또는 aiMessageId 중 하나는 필수입니다");
+        }
+
+        aiService.applySchedule(conversationId, request.getDate(), request.getWishlistIds(), request.getAiMessageId());
 
         Map<String, Object> response = new HashMap<>();
         response.put("conversationId", conversationId);
         response.put("message", "일정이 확정되었습니다");
+
+        // scheduleCount는 wishlistIds가 있을 때만 표시 (aiMessageId 사용 시에는 알 수 없음)
+        if (request.getWishlistIds() != null && !request.getWishlistIds().isEmpty()) {
+            response.put("scheduleCount", request.getWishlistIds().size());
+        }
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
