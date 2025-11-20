@@ -1,6 +1,6 @@
 package com.triplog.dto.tripnote;
 
-import com.triplog.dto.photo.PhotoResponseDto;
+import com.triplog.dto.photo.PhotoListResponseDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
 import lombok.AllArgsConstructor;
@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-public class TripnoteApiResponse {
+public class TripnoteApiResponseDto {
 
     // === 1. 리스트 응답 전체 래퍼 ===
     @Getter
@@ -67,7 +67,7 @@ public class TripnoteApiResponse {
                     : "";
 
             TripnoteCard card = TripnoteCard.builder()
-                    .tripnoteId(dto.getNoteId())
+                    .noteId(dto.getNoteId())
                     .tDate(dto.getTDate())
                     .title(title)
                     .content(dto.getContentPreview())
@@ -89,7 +89,7 @@ public class TripnoteApiResponse {
     @AllArgsConstructor
     @Builder
     public static class TripnoteCard {
-        private Long tripnoteId;
+        private Long noteId;
         private LocalDate tDate;
         private String title;      // "2025.11.02" 같은 카드 제목
         private String content;    // 한두 줄 프리뷰
@@ -116,7 +116,7 @@ public class TripnoteApiResponse {
 
         public static TripnoteDetailResponse from(
                 TripnoteDetailDto dto,
-                List<PhotoResponseDto> photos
+                PhotoListResponseDto photos
         ) {
             TripInfo tripInfo = TripInfo.builder()
                     .tripId(dto.getTripId())
@@ -124,7 +124,7 @@ public class TripnoteApiResponse {
                     .build();
 
             TripnoteDetail detail = TripnoteDetail.builder()
-                    .tripnoteId(dto.getNoteId())
+                    .noteId(dto.getNoteId())
                     .tDate(dto.getTDate())
                     .content(dto.getContent())
                     .trip(tripInfo)
@@ -144,11 +144,11 @@ public class TripnoteApiResponse {
     @AllArgsConstructor
     @Builder
     public static class TripnoteDetail {
-        private Long tripnoteId;
+        private Long noteId;
         private LocalDate tDate;
         private String content;
         private TripInfo trip;
-        private List<PhotoResponseDto> photos;
+        private PhotoListResponseDto photos;
         private LocalDateTime createdAt;
     }
 }

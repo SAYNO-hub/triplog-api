@@ -166,4 +166,23 @@ public class S3ImageUploadUtil {
         }
         return s3Key.substring(s3Key.lastIndexOf("/") + 1);
     }
+
+    /**
+     * 이미지 전체 URL에서 S3 key(path 부분)만 추출
+     *
+     * ex) baseUrl = https://s3.ap-northeast-2.amazonaws.com/triplog-img
+     *     url     = https://s3.ap-northeast-2.amazonaws.com/triplog-img/tripnote/original/1/uuid.jpg
+     *     return  = tripnote/original/1/uuid.jpg
+     */
+    public String extractKeyFromUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return "";
+        }
+        String prefix = baseUrl + "/";
+        if (url.startsWith(prefix)) {
+            return url.substring(prefix.length());
+        }
+        // 혹시 baseUrl이 바뀌었거나 상대경로로 들어온 경우를 방어
+        return url;
+    }
 }
