@@ -1,6 +1,7 @@
 package com.triplog.domain.tripnote.docs;
 
 import com.triplog.dto.photo.CoverPhotoResponseDto;
+import com.triplog.dto.photo.PhotoListResponseDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -199,6 +200,72 @@ public final class TripnoteApiDocs {
             }
     )
     public @interface CreateTripnoteWithAI {}
+
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
+    @Operation(
+            summary = "트립노트 전체 사진 리스트 조회",
+            description = """
+                특정 트립노트에 업로드된 모든 사진 리스트를 조회합니다.
+                                
+                - Header `X-User-Id` : 로그인한 사용자 ID
+                - Path `noteId` : 사진을 조회할 트립노트 ID
+
+                ### 정렬 규칙
+                - `isCover = true` 인 사진이 항상 첫 번째로 오도록 정렬
+                - 그 외 사진들은 `createdAt`(업로드 시각) 기준 오름차순 정렬
+                """,
+            parameters = {
+                    @Parameter(
+                            name = "noteId",
+                            description = "트립노트 ID",
+                            required = true,
+                            example = "1"
+                    )
+            }
+    )
+    @ApiResponse(
+            responseCode = "200",
+            description = "조회 성공",
+            content = @Content(
+                    mediaType = "application/json",
+                    schema = @Schema(implementation = PhotoListResponseDto.class),
+                    examples = @ExampleObject(
+                            name = "Tripnote Photos Example",
+                            value = """
+                        {
+                          "tripnoteId": 1,
+                          "coverPhotoId": 10,
+                          "photos": [
+                            {
+                              "photoId": 10,
+                              "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/uuid1.jpg",
+                              "coverUrl1200": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/1/uuid1.jpg",
+                              "thumbUrl320": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/uuid1.jpg",
+                              "detailUrl1024": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/uuid1.jpg",
+                              "cover": true,
+                              "createdAt": "2025-11-19T10:00:00"
+                            },
+                            {
+                              "photoId": 11,
+                              "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/uuid2.jpg",
+                              "coverUrl1200": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/1/uuid2.jpg",
+                              "thumbUrl320": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/uuid2.jpg",
+                              "detailUrl1024": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/uuid2.jpg",
+                              "cover": false,
+                              "createdAt": "2025-11-19T10:05:00"
+                            }
+                          ]
+                        }
+                        """
+                    )
+            )
+    )
+    @ApiResponse(responseCode = "401", description = "인증 실패", content = @Content)
+    @ApiResponse(responseCode = "403", description = "권한 없음", content = @Content)
+    @ApiResponse(responseCode = "404", description = "트립노트 또는 사진을 찾을 수 없음", content = @Content)
+    public @interface GetTripnotePhotos {}
 
     @Documented
     @Target(METHOD)
