@@ -52,20 +52,6 @@ public class Photo {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-    // === 생성 편의 메서드 (리사이징 없이, 원본만) ===
-    public static Photo createOriginal(
-            Tripnote tripnote,   // ← 타입 이름 Tripnote로 맞춰줘!
-            boolean isCover,
-            String originalUrl
-    ) {
-        return Photo.builder()
-                .tripnote(tripnote)
-                .isCover(isCover)
-                .originalUrl(originalUrl)
-                .createdAt(LocalDateTime.now())
-                .build();
-    }
-
     // === 생성 편의 메서드 ===
     public static Photo create(
             Tripnote tripnote,
