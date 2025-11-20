@@ -288,6 +288,53 @@ public final class TripnoteApiDocs {
     @Target(METHOD)
     @Retention(RUNTIME)
     @Operation(
+            summary = "트립노트 사진 삭제",
+            description = """
+                특정 트립노트에 연결된 단일 사진을 삭제합니다.
+                                
+                - Header `X-User-Id` : 로그인한 사용자 ID
+                - Path `noteId` : 사진이 속한 트립노트 ID
+                - Path `photoId` : 삭제할 사진 ID
+
+                ### 동작
+                - 요청한 사용자가 트립노트 소유자인지 검증
+                - S3에 업로드된 원본 이미지 객체 삭제
+                - DB 상 Photo 엔티티 삭제
+
+                ※ 현재는 originalUrl 기준으로만 S3 객체를 삭제하며,
+                  추후 thumb/detail/cover 리사이즈 이미지도 함께 삭제하도록 확장 예정입니다.
+                """
+    )
+    @ApiResponse(
+            responseCode = "204",
+            description = "사진 삭제 성공 (응답 바디 없음)"
+    )
+    @ApiResponse(
+            responseCode = "400",
+            description = "잘못된 요청 (유효하지 않은 photoId 등)",
+            content = @Content
+    )
+    @ApiResponse(
+            responseCode = "401",
+            description = "인증 실패 (JWT 토큰 누락 또는 유효하지 않음)",
+            content = @Content
+    )
+    @ApiResponse(
+            responseCode = "403",
+            description = "권한 없음 (본인의 트립노트가 아닌 경우)",
+            content = @Content
+    )
+    @ApiResponse(
+            responseCode = "404",
+            description = "트립노트 또는 사진을 찾을 수 없음",
+            content = @Content
+    )
+    public @interface DeleteTripnotePhoto {}
+
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
+    @Operation(
             summary = "트립노트 커버 이미지 조회",
             description = """
             특정 트립노트의 대표(cover) 이미지를 조회합니다.
