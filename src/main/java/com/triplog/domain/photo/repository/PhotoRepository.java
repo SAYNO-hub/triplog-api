@@ -11,5 +11,5 @@ public interface PhotoRepository extends JpaRepository<Photo, Long> {
 
     List<Photo> findByTripnoteOrderByCreatedAtAsc(Tripnote tripnote);
 
-    Optional<Photo> findFirstByTripnoteAndIsCoverTrue(Tripnote tripnote);
+    Optional<Photo> findCoverByTripnote(Tripnote tripnote);
 }

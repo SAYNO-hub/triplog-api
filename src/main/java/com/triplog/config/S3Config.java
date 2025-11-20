@@ -13,13 +13,13 @@ import software.amazon.awssdk.services.s3.S3Client;
 @Configuration
 public class S3Config {
 
-    @Value("${aws.access-key-id:dummy-access-key}")
+    @Value("${aws.access-key-id}")
     private String accessKeyId;
 
-    @Value("${aws.secret-access-key:dummy-secret-key}")
+    @Value("${aws.secret-access-key}")
     private String secretAccessKey;
 
-    @Value("${aws.s3.region:ap-northeast-2}")
+    @Value("${aws.s3.region}")
     private String region;
 
     @Bean

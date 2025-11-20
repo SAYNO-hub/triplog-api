@@ -10,14 +10,14 @@ public class ShareLinkDto {
 
     @Getter
     public static class CreateRequest {
-        private Long tripnoteId;
+        private Long noteId;
     }
 
     @Getter
     @Builder
     public static class ShareLinkResponse {
         private String shareLinkId;
-        private Long tripnoteId;
+        private Long noteId;
         private String shareToken;
         private String url;
         private LocalDateTime createdAt;
@@ -26,7 +26,7 @@ public class ShareLinkDto {
         public static ShareLinkResponse from(ShareLink link, String basePublicUrl) {
             return ShareLinkResponse.builder()
                     .shareLinkId(link.getShareLinkId())
-                    .tripnoteId(link.getTripnote().getId())
+                    .noteId(link.getTripnote().getId())
                     .shareToken(link.getShareToken())
                     .url(basePublicUrl + "/public/share/" + link.getShareToken())
                     .createdAt(link.getCreatedAt())

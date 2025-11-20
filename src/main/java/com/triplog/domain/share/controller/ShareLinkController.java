@@ -2,6 +2,7 @@ package com.triplog.domain.share.controller;
 
 import com.triplog.domain.share.docs.ShareLinkApiDocs;
 import com.triplog.domain.share.service.ShareLinkService;
+import com.triplog.dto.share.PublicSharePhotosResponseDto;
 import com.triplog.dto.share.PublicTripnoteShareResponseDto;
 import com.triplog.dto.share.ShareLinkDto.CreateRequest;
 import com.triplog.dto.share.ShareLinkDto.ShareLinkResponse;
@@ -53,12 +54,12 @@ public class ShareLinkController {
     }
 
     // === 4) (Public) 공유 링크 사진 리스트 조회 ===
-//    @GetMapping("/public/share/{shareToken}/photos")
-//    @ShareLinkApiDocs.GetPublicSharePhotos
-//    public ResponseEntity<PublicSharePhotosResponse> getPublicSharePhotos(
-//            @PathVariable String shareToken
-//    ) {
-//        PublicSharePhotosResponse response = shareLinkService.getPublicSharePhotos(shareToken);
-//        return ResponseEntity.ok(response);
-//    }
+    @GetMapping("/public/share/{shareToken}/photos")
+    @ShareLinkApiDocs.GetPublicSharePhotos
+    public ResponseEntity<PublicSharePhotosResponseDto> getPublicSharePhotos(
+            @PathVariable String shareToken
+    ) {
+        PublicSharePhotosResponseDto response = shareLinkService.getPublicSharePhotos(shareToken);
+        return ResponseEntity.ok(response);
+    }
 }

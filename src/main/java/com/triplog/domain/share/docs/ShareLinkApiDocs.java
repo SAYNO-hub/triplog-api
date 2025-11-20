@@ -145,7 +145,8 @@ public final class ShareLinkApiDocs {
                                 
                 - 인증 불필요 (공개용 엔드포인트)
                 - SEO / OG 태그 / 카카오 공유용 대표 데이터
-                - 대표 이미지(리사이즈된 cover 한 장)만 포함
+                - coverImageUrl 예시:
+                  https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/{noteId}/{uuid}.jpg
                 """,
             parameters = {
                     @Parameter(
@@ -171,7 +172,7 @@ public final class ShareLinkApiDocs {
                                                         "oneLineSummary": "경복궁부터 북촌까지 서울의 가을을 걸었던 하루",
                                                         "ownerNickname": "구름이",
                                                         "tDate": "2025-11-02",
-                                                        "coverImageUrl": "https://s3.../photo1_cover_1200.jpg"
+                                                        "coverImageUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/1/uuid-cover.jpg"
                                                       }
                                                     }
                                                     """
@@ -214,23 +215,23 @@ public final class ShareLinkApiDocs {
                                             name = "Public Share Photos Example",
                                             value = """
                                                     {
-                                                      "tripnoteId": 1,
-                                                      "photos": [
-                                                        {
-                                                          "photoId": 10,
-                                                          "isCover": true,
-                                                          "thumbUrl": "https://s3.../photo1_thumb_320.jpg",
-                                                          "detailUrl": "https://s3.../photo1_detail_1024.jpg",
-                                                          "originalUrl": "https://s3.../photo1_original.jpg"
-                                                        },
-                                                        {
-                                                          "photoId": 11,
-                                                          "isCover": false,
-                                                          "thumbUrl": "https://s3.../photo2_thumb_320.jpg",
-                                                          "detailUrl": "https://s3.../photo2_detail_1024.jpg",
-                                                          "originalUrl": "https://s3.../photo2_original.jpg"
-                                                        }
-                                                      ]
+                                                       "tripnoteId": 1,
+                                                       "photos": [
+                                                            {
+                                                               "photoId": 10,
+                                                               "isCover": true,
+                                                               "thumbUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/uuid-thumbnail.jpg",
+                                                               "detailUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/uuid-detail.jpg",
+                                                               "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/uuid-original.jpg"
+                                                            },
+                                                            {
+                                                               "photoId": 11,
+                                                               "isCover": false,
+                                                               "thumbUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/thumb/1/uuid2-thumbnail.jpg",
+                                                               "detailUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/detail/1/uuid2-detail.jpg",
+                                                               "originalUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/original/1/uuid2-original.jpg"
+                                                            }
+                                                       ]
                                                     }
                                                     """
                                     )
