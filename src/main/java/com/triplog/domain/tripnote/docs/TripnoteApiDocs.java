@@ -177,52 +177,53 @@ public final class TripnoteApiDocs {
     @Target(METHOD)
     @Retention(RUNTIME)
     @Operation(
-            summary = "AI 트립노트 생성",
+            summary = "AI 트립노트 본문 생성 (기존 초안 noteId에 AI가 내용 채움)",
             description = """
-                주어진 여행(tripId) + 날짜(tDate)를 기반으로 AI가 여행 일지를 생성합니다.
+                    초안(Draft)으로 생성된 트립노트(noteId)에 대해  
+                    AI가 여행 데이터 기반으로 본문(content)을 생성해 채워넣습니다.
                                 
-                - 이미 같은 날짜의 노트가 존재해도 새 노트가 누적 생성됩니다.
-                - 여행의 일정(ScheduleItem)을 기반으로 방문 장소 요약을 자동 구성합니다.
-                """,
+                    ⚠️ 사용 흐름:
+                    1) /api/trip-notes/draft API로 빈 트립노트(noteId)를 생성합니다.
+                    2) 그 후 이 API를 호출하여 해당 noteId에 대해 AI가 본문(content)을 생성하여 저장합니다.
+                    3) 기존 content가 이미 존재하더라도 새로 덮어씌워집니다(재생성 가능).  
+                                
+                    - 항상 기존 내용을 덮어쓰기(overwrite)합니다.
+                    - Tripnote의 tripId, tDate를 기준으로 AI 프롬프트를 구성합니다.
+                    """,
             parameters = {
                     @Parameter(
-                            name = "tripId",
-                            description = "트립 ID",
+                            name = "noteId",
+                            description = "AI 내용을 생성할 대상 트립노트 ID",
                             required = true,
-                            example = "3"
-                    ),
-                    @Parameter(
-                            name = "tDate",
-                            description = "여행 날짜 (YYYY-MM-DD)",
-                            required = true,
-                            example = "2025-11-02"
+                            example = "12"
                     )
             },
             responses = {
                     @ApiResponse(
                             responseCode = "200",
-                            description = "AI 트립노트 생성 성공",
+                            description = "AI 본문 생성 성공",
                             content = @Content(
                                     mediaType = "application/json",
                                     examples = @ExampleObject(
-                                            name = "AI Tripnote Create Example",
+                                            name = "AI Tripnote Content Generation",
                                             value = """
-                                            {
-                                              "tripnoteId": 1,
-                                              "tripId": 3,
-                                              "tripTitle": "제주도 힐링 여행",
-                                              "tDate": "2025-11-02",
-                                              "content": "아침에는...",
-                                              "createdAt": "2025-11-17T18:47:37",
-                                              "updatedAt": "2025-11-17T18:47:38"
-                                            }
-                                            """
+                                        {
+                                          "noteId": 12,
+                                          "tripId": 3,
+                                          "tripTitle": "강릉 힐링 여행",
+                                          "tDate": "2025-11-02",
+                                          "content": "아침에는 경포호 산책을 하며...",
+                                          "createdAt": "2025-11-21T01:10:11",
+                                          "updatedAt": "2025-11-21T01:20:55",
+                                          "photos": []
+                                        }
+                                        """
                                     )
                             )
                     )
             }
     )
-    public @interface CreateTripnoteWithAI {}
+    public @interface GenerateTripnoteContentWithAI {}
 
     @Documented
     @Target(METHOD)
