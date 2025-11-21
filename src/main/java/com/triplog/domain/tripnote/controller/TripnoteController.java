@@ -45,18 +45,6 @@ public class TripnoteController {
                 .body(dto);
     }
 
-    @PostMapping("/ai")
-    @TripnoteApiDocs.CreateTripnoteWithAI
-    public ResponseEntity<TripnoteDetailDto> generateTripnoteWithAI(
-            @RequestHeader("X-User-Id") Long userId,
-            @RequestParam Long tripId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tDate
-    ) {
-        return ResponseEntity.ok(
-                tripnoteService.generateTripnoteWithAI(userId, tripId, tDate)
-        );
-    }
-
     @GetMapping
     @TripnoteApiDocs.GetMyTripnotes
     public ResponseEntity<TripnotePageResponse> getMyTripnotes(
@@ -79,6 +67,17 @@ public class TripnoteController {
         PhotoListResponseDto photos = photoService.getPhotosByTripnoteId(userId, noteId);
 
         return ResponseEntity.ok(TripnoteDetailResponse.from(dto, photos));
+    }
+
+    @PostMapping("/{noteId}/ai")
+    @TripnoteApiDocs.GenerateTripnoteContentWithAI
+    public ResponseEntity<TripnoteDetailDto> generateTripnoteWithAI(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestParam Long noteId
+    ) {
+        return ResponseEntity.ok(
+                tripnoteService.GenerateTripnoteContentWithAI(userId, noteId)
+        );
     }
 
     @GetMapping("/{noteId}/photos")

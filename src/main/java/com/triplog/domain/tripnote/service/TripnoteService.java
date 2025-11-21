@@ -128,22 +128,13 @@ public class TripnoteService {
 
     // === AI 트립노트 생성 ===
     @Transactional
-    public TripnoteDetailDto generateTripnoteWithAI(Long userId, Long tripId, LocalDate tDate) {
+    public TripnoteDetailDto GenerateTripnoteContentWithAI(Long userId, Long noteId) {
 
-        Trip trip = tripRepository.findById(tripId)
-                .orElseThrow(() -> new NoSuchElementException("TRIP_NOT_FOUND"));
+        Tripnote note = tripnoteRepository.findByUserIdAndId(userId, noteId)
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
 
-        if (!trip.getUser().getId().equals(userId)) {
-            throw new IllegalArgumentException("TRIP_FORBIDDEN");
-        }
-
-        // 이미 해당 날짜의 노트가 있는지 확인 (있으면 재생성 대신 그 노트에 덮어쓰기 or 그대로 반환)
-//        Tripnote note = tripnoteRepository
-//                .findByTripIdAndUserIdAndTDate(tripId, userId, tDate)
-//                .orElseGet(() -> tripnoteRepository.save(Tripnote.createNew(trip, trip.getUser(), tDate)));
-
-        // 매번 새로운 트립노트 생성 (더 이상 기존 거 조회/덮어쓰기 하지 않음)
-        Tripnote note = Tripnote.createNew(trip, trip.getUser(), tDate);
+        Trip trip = note.getTrip();
+        LocalDate tDate = note.getTDate();
 
         List<String> visitedPlaces = getVisitedPlacesSummary(trip, tDate);
         String userPrompt = buildUserPromptForNote(trip, tDate, visitedPlaces);
@@ -168,7 +159,6 @@ public class TripnoteService {
                 );
             }
 
-            // 사람이 읽기 좋은 content 조합
             content = buildReadableContent(title, oneLine, body, highlightPlaces);
 
         } catch (Exception e) {
