@@ -66,7 +66,7 @@ public final class TripnoteApiDocs {
                                                 {
                                                   "tripnote": {
                                                     "tripnoteId": 1,
-                                                    "tDate": "2025-11-02",
+                                                    "travelDate": "2025-11-02",
                                                     "title": "2025.11.02",
                                                     "content": "오늘은 제주도에서 힐링하는 하루...",
                                                     "trip": {
@@ -125,7 +125,7 @@ public final class TripnoteApiDocs {
                                             {
                                               "tripnote": {
                                                 "tripnoteId": 1,
-                                                "tDate": "2025-11-02",
+                                                "travelDate": "2025-11-02",
                                                 "content": "오늘은 제주도에서 힐링하는 하루...",
                                                 "trip": {
                                                   "tripId": 3,
@@ -164,7 +164,7 @@ public final class TripnoteApiDocs {
                       2) 사진 업로드 API (`POST /api/trip-notes/{noteId}/photos`)  
                       에서 이어서 사용합니다.
                       
-                    - 트립노트 날짜(tDate)는 요청값이 아니라, 서버에서 해당 tripId의 여행 날짜를 기준으로 자동 설정됩니다.
+                    - 트립노트 날짜(travelDate)는 요청값이 아니라, 서버에서 해당 tripId의 여행 날짜를 기준으로 자동 설정됩니다.
                     """
     )
     @ApiResponses({
@@ -190,7 +190,7 @@ public final class TripnoteApiDocs {
                     3) 기존 content가 이미 존재하더라도 새로 덮어씌워집니다(재생성 가능).  
                                 
                     - 항상 기존 내용을 덮어쓰기(overwrite)합니다.
-                    - Tripnote의 tripId, tDate를 기준으로 AI 프롬프트를 구성합니다.
+                    - Tripnote의 tripId, travelDate를 기준으로 AI 프롬프트를 구성합니다.
                     """,
             parameters = {
                     @Parameter(
@@ -213,7 +213,7 @@ public final class TripnoteApiDocs {
                                           "noteId": 12,
                                           "tripId": 3,
                                           "tripTitle": "강릉 힐링 여행",
-                                          "tDate": "2025-11-02",
+                                          "travelDate": "2025-11-02",
                                           "content": "아침에는 경포호 산책을 하며...",
                                           "createdAt": "2025-11-21T01:10:11",
                                           "updatedAt": "2025-11-21T01:20:55",

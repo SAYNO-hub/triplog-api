@@ -28,7 +28,7 @@ public class TripResponseDto {
     private String title;
 
     @Schema(description = "여행 날짜", example = "2025-12-01")
-    private LocalDate date;
+    private LocalDate travelDate;
 
     @Schema(description = "생성일시", example = "2025-11-13T19:30:00Z")
     private LocalDateTime createdAt;
@@ -39,7 +39,7 @@ public class TripResponseDto {
             .tripId(trip.getId())
             .userId(trip.getUser() != null ? trip.getUser().getId() : null)
             .title(trip.getTitle())
-            .date(trip.getTravelDate())
+            .travelDate(trip.getTravelDate())
             .createdAt(trip.getCreatedAt())
             .build();
     }

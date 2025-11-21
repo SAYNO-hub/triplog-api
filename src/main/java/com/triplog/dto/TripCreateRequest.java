@@ -23,5 +23,5 @@ public class TripCreateRequest {
 
     @NotNull(message = "여행 날짜를 입력해주세요")
     @Schema(description = "여행 날짜", example = "2025-12-01", required = true)
-    private LocalDate date;
+    private LocalDate travelDate;
 }

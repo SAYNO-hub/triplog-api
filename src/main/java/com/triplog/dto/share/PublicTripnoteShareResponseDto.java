@@ -16,7 +16,7 @@ public class PublicTripnoteShareResponseDto {
     private String tripTitle;
     private String ownerNickname;
 
-    private LocalDate tDate;
+    private LocalDate travelDate;
 
     // 대표 이미지 1장만
     private String coverImageUrl;

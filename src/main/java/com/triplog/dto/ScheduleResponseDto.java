@@ -17,7 +17,7 @@ public class ScheduleResponseDto {
     private Long scheduleId;
 
     @Schema(description = "여행 날짜", example = "2025-12-01")
-    private String date;
+    private String travelDate;
 
     @Schema(description = "장소 정보")
     private PlaceResponseDto place;
@@ -26,7 +26,7 @@ public class ScheduleResponseDto {
     public static ScheduleResponseDto from(ScheduleItem item) {
         return ScheduleResponseDto.builder()
             .scheduleId(item.getId())
-            .date(item.getTrip().getTravelDate() != null ?
+            .travelDate(item.getTrip().getTravelDate() != null ?
                 item.getTrip().getTravelDate().format(DateTimeFormatter.ISO_LOCAL_DATE) : null)
             .place(PlaceResponseDto.from(item.getPlace()))
             .build();

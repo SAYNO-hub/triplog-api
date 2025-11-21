@@ -47,12 +47,12 @@ public class ScheduleController {
 
             **일정 리스트 표시 (오늘의 트립노트 방문후 리스트)**
             - 여행의 확정된 일정 목록을 가져옵니다
-            - date 쿼리로 특정 날짜의 일정만 필터링 가능
+            - travelDate 쿼리로 특정 날짜의 일정만 필터링 가능
             - status 쿼리로 방문 전/후 구분 가능
             - 방문 순서(visitOrder)대로 정렬되어 반환됩니다
 
             **쿼리 파라미터:**
-            - date (선택): 특정 날짜 (예: "2025-11-02")
+            - travelDate (선택): 특정 날짜 (예: "2025-11-02")
             - status (선택): "BEFORE_VISIT" (방문 전) 또는 "AFTER_VISIT" (방문 후)
             """
     )
@@ -196,13 +196,13 @@ public class ScheduleController {
                         [
                           {
                             "scheduleId": 222,
-                            "date": "2025-11-02",
+                            "travelDate": "2025-11-02",
                             "status": "BEFORE_VISIT",
                             "placeId": 100
                           },
                           {
                             "scheduleId": 223,
-                            "date": "2025-11-02",
+                            "travelDate": "2025-11-02",
                             "status": "BEFORE_VISIT",
                             "placeId": 101
                           }
@@ -235,8 +235,8 @@ public class ScheduleController {
             .map(item -> {
                 Map<String, Object> map = new HashMap<>();
                 map.put("scheduleId", item.getId());
-                map.put("date", item.getTrip().getTravelDate() != null ?
-                    item.getTrip().getTravelDate() : request.getDate());
+                map.put("travelDate", item.getTrip().getTravelDate() != null ?
+                    item.getTrip().getTravelDate() : request.getTravelDate());
                 map.put("placeId", item.getPlace().getId());
                 return map;
             })

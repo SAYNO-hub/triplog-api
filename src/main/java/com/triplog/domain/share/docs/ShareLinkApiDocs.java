@@ -171,7 +171,7 @@ public final class ShareLinkApiDocs {
                                                         "title": "2025.11.02",
                                                         "oneLineSummary": "경복궁부터 북촌까지 서울의 가을을 걸었던 하루",
                                                         "ownerNickname": "구름이",
-                                                        "tDate": "2025-11-02",
+                                                        "travelDate": "2025-11-02",
                                                         "coverImageUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/1/uuid-cover.jpg"
                                                       }
                                                     }

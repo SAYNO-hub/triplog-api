@@ -15,7 +15,7 @@ import java.util.List;
 public class ScheduleBatchRequest {
 
     @Schema(description = "여행 날짜 (ISO 형식: yyyy-MM-dd)", example = "2025-12-01")
-    private String date;  // ISO date format (yyyy-MM-dd)
+    private String travelDate;  // ISO date format (yyyy-MM-dd)
 
     @NotEmpty(message = "장소 ID 목록은 비어있을 수 없습니다")
     @Schema(description = "일괄 추가할 장소 ID 목록", example = "[1, 2, 3]", required = true)

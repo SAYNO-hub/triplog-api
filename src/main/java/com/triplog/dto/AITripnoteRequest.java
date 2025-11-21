@@ -17,7 +17,7 @@ public class AITripnoteRequest {
         description = "날짜",
         example = "2025-11-02"
     )
-    private String date;
+    private String travelDate;
 
     @Schema(
         description = "일정 ID 목록",

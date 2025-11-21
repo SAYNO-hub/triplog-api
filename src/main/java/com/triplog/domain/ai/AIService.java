@@ -4,11 +4,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.triplog.domain.place.Place;
 import com.triplog.domain.place.PlaceRepository;
+import com.triplog.domain.schedule.ScheduleService;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.wishlist.WishlistItem;
 import com.triplog.domain.wishlist.WishlistItemRepository;
-import com.triplog.domain.schedule.ScheduleService;
 import com.triplog.dto.RecommendedPlaceDto;
 import com.triplog.external.KakaoLocalClient;
 import com.triplog.external.OpenAIClient;
@@ -20,7 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -204,12 +207,12 @@ public class AIService {
      * AI 일정 적용 (DB에 저장)
      *
      * @param conversationId 대화 ID
-     * @param date 일정 날짜
+     * @param travelDate 일정 날짜
      * @param wishlistIds 위시리스트 ID 목록 (visitOrder 순서대로) - 방식 1
      * @param aiMessageId AI 메시지 ID (structuredData에서 자동 추출) - 방식 2
      */
     @Transactional
-    public void applySchedule(Long conversationId, LocalDate date, List<Long> wishlistIds, Long aiMessageId) {
+    public void applySchedule(Long conversationId, LocalDate travelDate, List<Long> wishlistIds, Long aiMessageId) {
         AIConversation conversation = getConversationById(conversationId);
         Long tripId = conversation.getTrip().getId();
 

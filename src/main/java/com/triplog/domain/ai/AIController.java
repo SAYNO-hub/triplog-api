@@ -285,7 +285,7 @@ public class AIController {
             **요청 예시:**
             ```json
             {
-              "date": "2025-11-20",
+              "travelDate": "2025-11-20",
               "wishlistIds": [45, 23, 67, 12]
             }
             ```
@@ -317,15 +317,15 @@ public class AIController {
         @Parameter(description = "대화 ID", required = true) @PathVariable Long conversationId,
         @Parameter(description = "일정 확정 요청 정보", required = true) @Valid @RequestBody AIApplySchedulesRequest request
     ) {
-        log.info("AI 일정 확정: tripId={}, conversationId={}, date={}, wishlistIds={}, aiMessageId={}",
-            tripId, conversationId, request.getDate(), request.getWishlistIds(), request.getAiMessageId());
+        log.info("AI 일정 확정: tripId={}, conversationId={}, travelDate={}, wishlistIds={}, aiMessageId={}",
+            tripId, conversationId, request.getTravelDate(), request.getWishlistIds(), request.getAiMessageId());
 
         // aiMessageId 또는 wishlistIds 중 하나는 필수
         if ((request.getWishlistIds() == null || request.getWishlistIds().isEmpty()) && request.getAiMessageId() == null) {
             throw new IllegalArgumentException("wishlistIds 또는 aiMessageId 중 하나는 필수입니다");
         }
 
-        aiService.applySchedule(conversationId, request.getDate(), request.getWishlistIds(), request.getAiMessageId());
+        aiService.applySchedule(conversationId, request.getTravelDate(), request.getWishlistIds(), request.getAiMessageId());
 
         Map<String, Object> response = new HashMap<>();
         response.put("conversationId", conversationId);
