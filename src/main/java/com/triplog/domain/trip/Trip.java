@@ -32,7 +32,7 @@ public class Trip {
     @Column(nullable = true)
     private String destination;
 
-    @Column(name = "t_date", nullable = false)
+    @Column(nullable = false)
     private LocalDate travelDate;
 
     @Enumerated(EnumType.STRING)
