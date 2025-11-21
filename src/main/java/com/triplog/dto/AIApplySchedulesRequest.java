@@ -24,7 +24,7 @@ public class AIApplySchedulesRequest {
      * 일정 날짜
      */
     @NotNull(message = "일정 날짜는 필수입니다")
-    private LocalDate date;
+    private LocalDate travelDate;
 
     /**
      * 방식 1: 위시리스트 ID 목록 (visitOrder 순서대로)

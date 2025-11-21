@@ -68,7 +68,7 @@ public class TripnoteService {
     // === 조회용 ===
     @Transactional(readOnly = true)
     public Page<TripnoteSummaryDto> getMyTripnotes(Long userId, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "tDate"));
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "travelDate"));
         Page<Tripnote> notes = tripnoteRepository.findByUserId(userId, pageable);
 
         return notes.map(note -> {
@@ -123,10 +123,10 @@ public class TripnoteService {
                 .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
 
         Trip trip = note.getTrip();
-        LocalDate tDate = note.getTravelDate();
+        LocalDate travelDate = note.getTravelDate();
 
-        List<String> visitedPlaces = getVisitedPlacesSummary(trip, tDate);
-        String userPrompt = buildUserPromptForNote(trip, tDate, visitedPlaces);
+        List<String> visitedPlaces = getVisitedPlacesSummary(trip, travelDate);
+        String userPrompt = buildUserPromptForNote(trip, travelDate, visitedPlaces);
 
         String aiResponse = openAIClient.chatCompletion(TRIPNOTE_SYSTEM_PROMPT, userPrompt);
         String jsonOnly = extractJsonObject(aiResponse);
@@ -190,7 +190,7 @@ public class TripnoteService {
     }
 
     // === 방문한 장소 요약 ===
-    private List<String> getVisitedPlacesSummary(Trip trip, LocalDate tDate) {
+    private List<String> getVisitedPlacesSummary(Trip trip, LocalDate travelDate) {
         var items = scheduleItemRepository.findByTripOrderByVisitOrderAsc(trip);
 
         if (items.isEmpty()) {
@@ -219,8 +219,8 @@ public class TripnoteService {
     }
 
     // === User Prompt ===
-    private String buildUserPromptForNote(Trip trip, LocalDate tDate, List<String> visitedPlaces) {
-        String dateLine = tDate != null ? tDate.toString() : "알 수 없는 날짜";
+    private String buildUserPromptForNote(Trip trip, LocalDate travelDate, List<String> visitedPlaces) {
+        String dateLine = travelDate != null ? travelDate.toString() : "알 수 없는 날짜";
         String placesText = visitedPlaces.isEmpty()
                 ? "- (방문한 장소 정보가 부족합니다. 사용자가 나중에 직접 수정할 수 있도록 일반적인 여행 기록을 작성해주세요.)"
                 : visitedPlaces.stream()

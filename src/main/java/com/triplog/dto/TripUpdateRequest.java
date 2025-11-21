@@ -19,5 +19,5 @@ public class TripUpdateRequest {
     private String title;
 
     @Schema(description = "여행 날짜", example = "2025-12-01")
-    private LocalDate date;
+    private LocalDate travelDate;
 }

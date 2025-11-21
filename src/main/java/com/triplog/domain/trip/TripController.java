@@ -60,7 +60,7 @@ public class TripController {
                         {
                           "tripId": 456,
                           "title": "제주도 힐링 여행",
-                          "date": "2025-11-01",
+                          "travelDate": "2025-11-01",
                           "createdAt": "2025-10-01T10:00:00"
                         }
                         """
@@ -81,7 +81,7 @@ public class TripController {
         Map<String, Object> response = new HashMap<>();
         response.put("tripId", trip.getId());
         response.put("title", trip.getTitle());
-        response.put("date", trip.getTravelDate());
+        response.put("travelDate", trip.getTravelDate());
         response.put("createdAt", trip.getCreatedAt());
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -114,12 +114,12 @@ public class TripController {
                           {
                             "tripId": 456,
                             "title": "제주도 힐링 여행",
-                            "date": "2025-11-01"
+                            "travelDate": "2025-11-01"
                           },
                           {
                             "tripId": 789,
                             "title": "부산 맛집 탐방",
-                            "date": "2025-12-15"
+                            "travelDate": "2025-12-15"
                           }
                         ]
                         """
@@ -168,7 +168,7 @@ public class TripController {
                           "tripId": 456,
                           "userId": 123,
                           "title": "제주도 힐링 여행",
-                          "date": "2025-11-01",
+                          "travelDate": "2025-11-01",
                           "createdAt": "2025-10-01T10:00:00"
                         }
                         """

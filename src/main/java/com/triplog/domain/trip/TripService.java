@@ -31,7 +31,7 @@ public class TripService {
             .user(user)
             .title(request.getTitle())
             .destination("") // 당일치기 컨셉으로 목적지 불필요
-            .travelDate(request.getDate())
+            .travelDate(request.getTravelDate())
             .travelStyle(Trip.TravelStyle.MODERATE) // 기본값
             .isPublic(false) // 기본값
             .status(Trip.Status.PLANNING) // 기본값
@@ -68,11 +68,11 @@ public class TripService {
             throw new IllegalStateException("여행을 수정할 권한이 없습니다");
         }
 
-        // 기본 정보 업데이트 (title과 date만)
+        // 기본 정보 업데이트 (title과 travelDate만)
         trip.updateTrip(
             request.getTitle(),
             null, // destination 불필요
-            request.getDate(),
+            request.getTravelDate(),
             null  // travelStyle 불필요
         );
 
