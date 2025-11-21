@@ -99,4 +99,12 @@ public class User {
     public void delete() {
         this.deletedAt = LocalDateTime.now();
     }
+
+    public void restoreAsLocalUser(String encodedPassword, String nickname) {
+        this.password = encodedPassword;
+        this.nickname = nickname;
+        this.provider = AuthProvider.LOCAL;
+        this.deletedAt = null;          // 소프트 삭제 해제
+        this.emailVerified = false;     // 이메일 인증 상태 초기화
+    }
 }

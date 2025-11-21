@@ -27,17 +27,33 @@ public class AuthService {
 
     @Transactional
     public SignupResponseDto signup(SignupRequestDto request, HttpServletRequest httpRequest) {
-        if (userRepository.existsByEmailAndProvider(request.getEmail(), AuthProvider.LOCAL)) {
-            throw new IllegalArgumentException("EMAIL_ALREADY_EXISTS");
-        }
+        User existing = userRepository.findByEmailAndProvider(
+                request.getEmail(),
+                AuthProvider.LOCAL
+        ).orElse(null);
 
         String encodedPassword = passwordEncoder.encode(request.getPassword());
-        User user = User.createLocalUser(
-                request.getEmail(),
-                encodedPassword,
-                request.getNickname()
-        );
-        userRepository.save(user);
+        User user;
+
+        if (existing != null) {
+            if (!existing.isDeleted()) {
+                throw new IllegalArgumentException("EMAIL_ALREADY_EXISTS");
+            }
+
+            existing.restoreAsLocalUser(
+                    encodedPassword,
+                    request.getNickname()
+            );
+
+            user = existing;
+        } else {
+            user = User.createLocalUser(
+                    request.getEmail(),
+                    encodedPassword,
+                    request.getNickname()
+            );
+            userRepository.save(user);
+        }
 
         String baseUrl = frontendUrlResolver.resolve(httpRequest);
         magicLinkService.sendSignupVerifyLink(user.getEmail(), baseUrl);
