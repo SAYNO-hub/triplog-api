@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -143,7 +144,7 @@ public class WishlistController {
     @PostMapping
     public ResponseEntity<WishlistResponseDto> addWishlistItem(
         @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
-        @Parameter(description = "위시리스트 추가 정보", required = true) @RequestBody WishlistAddRequest request
+        @Parameter(description = "위시리스트 추가 정보", required = true) @Valid @RequestBody WishlistAddRequest request
     ) {
         log.info("위시리스트 추가: tripId={}, request={}", tripId, request);
 
