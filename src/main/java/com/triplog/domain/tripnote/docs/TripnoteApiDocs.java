@@ -157,12 +157,14 @@ public final class TripnoteApiDocs {
     @Operation(
             summary = "트립노트 초안 생성",
             description = """
-                    선택한 여행(trip)과 날짜(tDate)를 기준으로 **비어 있는 트립노트 초안**을 생성합니다.  
+                    선택한 여행(trip)을 기준으로 **비어 있는 트립노트 초안**을 생성합니다.  
                     - 아직 AI 내용은 없는 상태로 저장됩니다.  
                     - 응답으로 받은 `noteId` 를 이후  
                       1) AI 생성 API (`POST /api/trip-notes/ai`)  
                       2) 사진 업로드 API (`POST /api/trip-notes/{noteId}/photos`)  
                       에서 이어서 사용합니다.
+                      
+                    - 트립노트 날짜(tDate)는 요청값이 아니라, 서버에서 해당 tripId의 여행 날짜를 기준으로 자동 설정됩니다.
                     """
     )
     @ApiResponses({

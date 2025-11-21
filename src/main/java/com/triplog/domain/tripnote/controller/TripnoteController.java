@@ -11,7 +11,6 @@ import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,7 +19,6 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -36,10 +34,9 @@ public class TripnoteController {
     @TripnoteApiDocs.CreateTripnoteDraft
     public ResponseEntity<TripnoteDetailDto> createTripnoteDraft(
             @RequestHeader("X-User-Id") Long userId,
-            @RequestParam Long tripId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate tDate
+            @RequestParam Long tripId
     ) {
-        TripnoteDetailDto dto = tripnoteService.createDraft(userId, tripId, tDate);
+        TripnoteDetailDto dto = tripnoteService.createDraft(userId, tripId);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(dto);
