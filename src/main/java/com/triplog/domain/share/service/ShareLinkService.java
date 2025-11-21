@@ -135,7 +135,7 @@ public class ShareLinkService {
                 .tripId(note.getTrip().getId())
                 .tripTitle(note.getTrip().getTitle())
                 .ownerNickname(note.getUser().getNickname())
-                .tDate(note.getTDate())
+                .tDate(note.getTravelDate())
                 .coverImageUrl(coverUrl)
                 .createdAt(note.getCreatedAt())
                 .build();

@@ -62,13 +62,13 @@ public class TripnoteApiResponseDto {
                     .build();
 
             // 카드용 타이틀: 문서 예시처럼 "2025.11.02" 형식 (원하면 나중에 포맷 유틸로 빼도 됨)
-            String title = dto.getTDate() != null
-                    ? dto.getTDate().toString().replace("-", ".")
+            String title = dto.getTravelDate() != null
+                    ? dto.getTravelDate().toString().replace("-", ".")
                     : "";
 
             TripnoteCard card = TripnoteCard.builder()
                     .noteId(dto.getNoteId())
-                    .tDate(dto.getTDate())
+                    .tDate(dto.getTravelDate())
                     .title(title)
                     .content(dto.getContentPreview())
                     .trip(tripInfo)
@@ -125,7 +125,7 @@ public class TripnoteApiResponseDto {
 
             TripnoteDetail detail = TripnoteDetail.builder()
                     .noteId(dto.getNoteId())
-                    .tDate(dto.getTDate())
+                    .tDate(dto.getTravelDate())
                     .content(dto.getContent())
                     .trip(tripInfo)
                     .photos(photos)

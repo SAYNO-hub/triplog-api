@@ -31,9 +31,10 @@ public class Tripnote {
     private User user;
 
     @Column(name = "t_date", nullable = false)
-    private LocalDate tDate;
+    private LocalDate travelDate;
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     private TripnoteStatus status;
 
     @Column(columnDefinition = "TEXT")
@@ -50,14 +51,16 @@ public class Tripnote {
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 
-    // === 팩토리 메서드 ===
-    public static Tripnote createNew(Trip trip, User user, LocalDate tDate) {
-        Tripnote note = new Tripnote();
-        note.trip = trip;
-        note.user = user;
-        note.tDate = tDate;
-        note.status = TripnoteStatus.DRAFT; // 생성 직후에는 일단 PENDING
-        return note;
+    public static Tripnote createDraft(Trip trip) {
+        return Tripnote.builder()
+                .user(trip.getUser())
+                .trip(trip)
+                .travelDate(trip.getTravelDate())   // 실제 필드명으로 변경
+                .content(null)
+                .status(TripnoteStatus.DRAFT)
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
     }
 
     // === 도메인 메서드 ===

@@ -13,7 +13,7 @@ public class TripnoteDto {
     @Builder
     public static class TripnoteSummaryDto {
         private Long noteId;
-        private LocalDate tDate;
+        private LocalDate travelDate;
         private String tripTitle;
         private Long tripId;
         private String contentPreview;   // 앞부분 1~2줄 정도
@@ -24,7 +24,7 @@ public class TripnoteDto {
         public static TripnoteSummaryDto from(Tripnote note, String coverUrl, int photoCount) {
             return TripnoteSummaryDto.builder()
                     .noteId(note.getId())
-                    .tDate(note.getTDate())
+                    .travelDate(note.getTravelDate())
                     .tripTitle(note.getTrip().getTitle())
                     .tripId(note.getTrip().getId())
                     .contentPreview(note.getContent())
@@ -39,7 +39,7 @@ public class TripnoteDto {
     @Builder
     public static class TripnoteDetailDto {
         private Long noteId;
-        private LocalDate tDate;
+        private LocalDate travelDate;
         private Long tripId;
         private String tripTitle;
         private String content;
@@ -52,7 +52,7 @@ public class TripnoteDto {
         public static TripnoteDetailDto from(Tripnote note) {
             return TripnoteDetailDto.builder()
                     .noteId(note.getId())
-                    .tDate(note.getTDate())
+                    .travelDate(note.getTravelDate())
                     .tripId(note.getTrip().getId())
                     .tripTitle(note.getTrip().getTitle())
                     .content(note.getContent())

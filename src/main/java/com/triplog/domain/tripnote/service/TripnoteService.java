@@ -8,7 +8,6 @@ import com.triplog.domain.schedule.ScheduleItemRepository;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.tripnote.model.Tripnote;
-import com.triplog.domain.tripnote.model.TripnoteStatus;
 import com.triplog.domain.tripnote.repository.TripnoteRepository;
 import com.triplog.dto.photo.CoverPhotoResponseDto;
 import com.triplog.dto.photo.PhotoResponseDto;
@@ -24,7 +23,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -103,7 +101,7 @@ public class TripnoteService {
 
     // === 빈 트립노트 생성 ===
     @Transactional
-    public TripnoteDetailDto createDraft(Long userId, Long tripId, LocalDate tDate) {
+    public TripnoteDetailDto createDraft(Long userId, Long tripId) {
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new NoSuchElementException("TRIP_NOT_FOUND"));
 
@@ -111,16 +109,7 @@ public class TripnoteService {
             throw new IllegalArgumentException("TRIP_ACCESS_DENIED");
         }
 
-        Tripnote note = Tripnote.builder()
-                .user(trip.getUser())
-                .trip(trip)
-                .tDate(tDate)
-                .content(null)                      // 아직 AI 내용 없음
-                .status(TripnoteStatus.DRAFT)       // 초안 상태로 저장
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
-                .build();
-
+        Tripnote note = Tripnote.createDraft(trip);
         Tripnote saved = tripnoteRepository.save(note);
 
         return TripnoteDetailDto.from(saved);
@@ -134,7 +123,7 @@ public class TripnoteService {
                 .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
 
         Trip trip = note.getTrip();
-        LocalDate tDate = note.getTDate();
+        LocalDate tDate = note.getTravelDate();
 
         List<String> visitedPlaces = getVisitedPlacesSummary(trip, tDate);
         String userPrompt = buildUserPromptForNote(trip, tDate, visitedPlaces);
@@ -332,7 +321,7 @@ public class TripnoteService {
 
         return TripnoteSummaryDto.builder()
                 .noteId(note.getId())
-                .tDate(note.getTDate())
+                .travelDate(note.getTravelDate())
                 .tripId(note.getTrip().getId())
                 .tripTitle(note.getTrip().getTitle())
                 .contentPreview(preview)
@@ -345,7 +334,7 @@ public class TripnoteService {
     private TripnoteDetailDto toDetailDto(Tripnote note) {
         return TripnoteDetailDto.builder()
                 .noteId(note.getId())
-                .tDate(note.getTDate())
+                .travelDate(note.getTravelDate())
                 .tripId(note.getTrip().getId())
                 .tripTitle(note.getTrip().getTitle())
                 .content(note.getContent())
