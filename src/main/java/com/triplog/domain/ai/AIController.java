@@ -1,18 +1,12 @@
 package com.triplog.domain.ai;
 
-import com.triplog.dto.AIApplySchedulesRequest;
-import com.triplog.dto.AIConversationStartRequest;
-import com.triplog.dto.AIScheduleRecommendRequest;
-import com.triplog.dto.PlaceRecommendationRequest;
-import com.triplog.dto.RecommendedPlaceDto;
+import com.triplog.dto.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,21 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * TODO: [임시] AI 컨트롤러 - 현재 인증 우회 상태
- *
- * ⚠️ 보안 이슈:
- * - 모든 엔드포인트에 SecurityRequirement(name="") 적용되어 있음
- * - 이는 Swagger UI에서 "인증 불필요" 아이콘을 표시하기 위한 임시 설정
- * - SecurityConfig.webSecurityCustomizer()에서 AI 경로를 web.ignoring()으로 우회 중
- *
- * 최종 목표:
- * - SecurityRequirement(name="bearerAuth")로 변경하여 Swagger에서 JWT 토큰 입력 UI 표시
- * - SecurityConfig의 web.ignoring()에서 AI 경로 제거
- * - 각 메서드에 여행 소유권 검증 로직 추가 (PreAuthorize 또는 서비스 레이어에서)
- *
- * 참고: SecurityRequirement 애너테이션은 Swagger/OpenAPI 문서 생성용이며, 실제 보안 동작은 SecurityConfig에서 제어됨
- */
+
 @Slf4j
 @RestController
 @RequestMapping("/api/trips/{tripId}/ai")
@@ -70,7 +50,6 @@ public class AIController {
             - 이후 /stream 엔드포인트를 통해 실시간 대화가 가능합니다
             """
     )
-    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "201",
@@ -148,7 +127,6 @@ public class AIController {
             **타임아웃:** 60초 (응답이 없으면 자동 종료)
             """
     )
-    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "200",
@@ -235,7 +213,6 @@ public class AIController {
             - role: USER (사용자 메시지), ASSISTANT (AI 응답)
             """
     )
-    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "200",
@@ -314,7 +291,6 @@ public class AIController {
             ```
             """
     )
-    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "201",
@@ -382,7 +358,6 @@ public class AIController {
             - prompt: "친구와 함께 힐링하는 여행 일정 추천해줘"
             """
     )
-    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "200",
@@ -449,7 +424,6 @@ public class AIController {
             - 장소 ID, 이름, 주소, 좌표 등 장소 정보 배열
             """
     )
-    @SecurityRequirement(name = "")
     @ApiResponses({
         @ApiResponse(
             responseCode = "200",

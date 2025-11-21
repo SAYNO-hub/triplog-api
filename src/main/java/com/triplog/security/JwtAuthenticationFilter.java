@@ -86,9 +86,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (uri.startsWith("/api/auth/")) return true;            // 로그인/회원가입/로그아웃
         if (uri.startsWith("/api/test/")) return true;            // 테스트 엔드포인트 (임시)
-        if (uri.startsWith("/api/trips/") && uri.contains("/ai/")) return true;  // AI 엔드포인트 (임시)
         if (uri.startsWith("/public/")) return true;              // 공유 링크
-        if (uri.equals("/test")) return true;                   // 인증 전 테스트
         if (uri.equals("/error")) return true;                    // 기본 에러 핸들러
 
         return false;
