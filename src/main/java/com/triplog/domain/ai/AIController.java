@@ -64,11 +64,39 @@ public class AIController {
         description = """
             AI 플래너와의 대화형 일정 계획을 시작합니다.
 
+            **2-stage wishlist 시스템 통합:**
+            - selectedWishlistIds를 전달하지 않으면 (null 또는 빈 배열), AI가 자동으로 TODAY_SCHEDULE 상태인 항목만 선택합니다
+            - 특정 위시리스트 항목을 지정하려면 selectedWishlistIds 배열에 ID를 전달합니다
+
+            **동작 방식:**
             - 선택된 위시리스트 항목들을 기반으로 AI가 초기 질문을 생성합니다
             - 대화 세션이 생성되며 conversationId가 반환됩니다
             - AI의 초기 메시지(인사말 및 첫 질문)가 함께 반환됩니다
             - 이후 /stream 엔드포인트를 통해 실시간 대화가 가능합니다
-            """
+            """,
+        requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            description = "대화 시작 요청 정보 (선택적)",
+            required = false,
+            content = @Content(
+                mediaType = "application/json",
+                examples = {
+                    @ExampleObject(
+                        name = "TODAY_SCHEDULE 자동 선택 (추천)",
+                        description = "요청 본문을 전달하지 않으면 TODAY_SCHEDULE 상태의 위시리스트 항목만 자동 선택",
+                        value = "{}"
+                    ),
+                    @ExampleObject(
+                        name = "특정 위시리스트 선택",
+                        description = "특정 위시리스트 항목을 직접 지정",
+                        value = """
+                            {
+                              "selectedWishlistIds": [8, 9, 10, 11]
+                            }
+                            """
+                    )
+                }
+            )
+        )
     )
     @SecurityRequirement(name = "")
     @ApiResponses({
@@ -84,7 +112,7 @@ public class AIController {
                           "status": "ACTIVE",
                           "initialMessage": {
                             "role": "ASSISTANT",
-                            "content": "안녕하세요! 선택하신 위시리스트를 바탕으로 멋진 여행 일정을 만들어드릴게요. 어떤 스타일의 여행을 원하시나요?"
+                            "content": "안녕하세요! 위시리스트에 4곳이 있으시네요! 해운대해수욕장, 해운대블루라인파크 미포정거장, 송정해수욕장, 해운대블루라인파크 청사포정거장 이렇게 선택하셨는데요, 어떤 스타일의 여행을 원하시나요? 힐링 여행인가요, 아니면 활동적인 여행인가요?"
                           }
                         }
                         """
@@ -97,7 +125,7 @@ public class AIController {
     @PostMapping("/conversations")
     public ResponseEntity<Map<String, Object>> startConversation(
         @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
-        @Parameter(description = "선택된 위시리스트 ID 목록") @RequestBody(required = false) AIConversationStartRequest request
+        @org.springframework.web.bind.annotation.RequestBody(required = false) AIConversationStartRequest request
     ) {
         log.info("AI 대화 시작: tripId={}", tripId);
 
@@ -163,11 +191,11 @@ public class AIController {
                         event: CHAT
                         data: {"delta":"여행지를 "}
 
-                        event: MARKER
-                        data: {"wishlistId":123,"name":"성산일출봉","lat":33.4583,"lng":126.9425,"order":1}
+                        event: SCHEDULE_ITEM
+                        data: {"wishlistId":123,"placeName":"성산일출봉","lat":33.4583,"lng":126.9425,"visitOrder":1}
 
                         event: DONE
-                        data: {"messageId":456}
+                        data: {"message":"응답 완료","messageId":456,"hasStructuredData":true}
                         """
                 )
             )
@@ -300,16 +328,34 @@ public class AIController {
         description = """
             AI가 대화를 통해 추천한 일정을 실제 여행 스케줄로 확정합니다.
 
-            - 프론트엔드에서 AI가 추천한 순서대로 wishlistId 배열을 전달합니다
-            - 배열 순서대로 visitOrder가 1부터 자동 설정됩니다
+            **두 가지 방식 지원:**
+
+            1. **wishlistIds 직접 전달 (기존 방식)**
+               - 프론트엔드에서 AI가 추천한 순서대로 wishlistId 배열을 전달
+               - 배열 순서대로 visitOrder가 1부터 자동 설정
+
+            2. **aiMessageId 전달 (신규 방식)**
+               - AI 응답 메시지 ID만 전달하면 서버가 자동으로 일정 추출
+               - /stream 엔드포인트에서 받은 messageId를 그대로 사용
+               - structuredData에서 wishlistIds를 자동 추출하여 Schedule 생성
+
             - wishlistId에서 placeId를 조회하여 Schedule이 생성됩니다
             - 확정 후에는 일반 일정 API로 수정/삭제가 가능합니다
+            - wishlistIds와 aiMessageId 중 **하나만 필수** (둘 다 전달하면 안됨)
 
-            **요청 예시:**
+            **요청 예시 1 - wishlistIds 사용:**
             ```json
             {
               "date": "2025-11-20",
               "wishlistIds": [45, 23, 67, 12]
+            }
+            ```
+
+            **요청 예시 2 - aiMessageId 사용 (추천):**
+            ```json
+            {
+              "date": "2025-11-20",
+              "aiMessageId": 456
             }
             ```
             """
@@ -344,9 +390,16 @@ public class AIController {
         log.info("AI 일정 확정: tripId={}, conversationId={}, date={}, wishlistIds={}, aiMessageId={}",
             tripId, conversationId, request.getDate(), request.getWishlistIds(), request.getAiMessageId());
 
-        // aiMessageId 또는 wishlistIds 중 하나는 필수
-        if ((request.getWishlistIds() == null || request.getWishlistIds().isEmpty()) && request.getAiMessageId() == null) {
+        // aiMessageId 또는 wishlistIds 중 정확히 하나만 제공해야 함
+        boolean hasWishlistIds = request.getWishlistIds() != null && !request.getWishlistIds().isEmpty();
+        boolean hasAiMessageId = request.getAiMessageId() != null;
+
+        if (!hasWishlistIds && !hasAiMessageId) {
             throw new IllegalArgumentException("wishlistIds 또는 aiMessageId 중 하나는 필수입니다");
+        }
+
+        if (hasWishlistIds && hasAiMessageId) {
+            throw new IllegalArgumentException("wishlistIds와 aiMessageId를 동시에 사용할 수 없습니다. 둘 중 하나만 선택하세요");
         }
 
         aiService.applySchedule(conversationId, request.getDate(), request.getWishlistIds(), request.getAiMessageId());

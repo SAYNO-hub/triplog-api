@@ -52,8 +52,8 @@ public class AIService {
         if (selectedWishlistItemIds != null && !selectedWishlistItemIds.isEmpty()) {
             wishlistItems = wishlistItemRepository.findAllById(selectedWishlistItemIds);
         } else {
-            // "오늘 포함" 선택된 항목만 가져오기
-            wishlistItems = wishlistItemRepository.findByTripAndIsSelectedForToday(trip, true);
+            // TODAY_SCHEDULE 상태인 항목만 가져오기 (2-stage wishlist 시스템)
+            wishlistItems = wishlistItemRepository.findByTripAndStatus(trip, WishlistItem.Status.TODAY_SCHEDULE);
         }
 
         // 위시리스트가 부족하면 자동 추천 (최소 5개 권장)
@@ -115,7 +115,6 @@ public class AIService {
 
         // AI 응답 저장용 버퍼
         StringBuilder responseBuffer = new StringBuilder();
-        StringBuilder jsonBuffer = new StringBuilder();
 
         // OpenAI 스트리밍 호출
         openAIClient.streamChatCompletion(
@@ -136,10 +135,7 @@ public class AIService {
                             )
                         ));
 
-                        // JSON 데이터 추출 시도
-                        if (content.contains("{") || content.contains("}")) {
-                            jsonBuffer.append(content);
-                        }
+                        // JSON 수집은 responseBuffer에서 자동으로 처리됨 (전체 응답 사용)
                     }
                 } catch (Exception e) {
                     log.error("청크 처리 실패", e);
@@ -149,10 +145,10 @@ public class AIService {
                 try {
                     String fullResponse = responseBuffer.toString();
 
-                    // JSON 장소 정보 추출
-                    Map<String, Object> structuredData = extractStructuredData(jsonBuffer.toString());
+                    // JSON 장소 정보 추출 (전체 응답에서 JSON 배열 추출)
+                    Map<String, Object> structuredData = extractStructuredData(fullResponse);
 
-                    // MARKER 이벤트 전송 (장소 정보가 있으면)
+                    // SCHEDULE_ITEM 이벤트 전송 (장소 정보가 있으면)
                     if (structuredData != null && structuredData.containsKey("scheduleItems")) {
                         List<Map<String, Object>> scheduleItems =
                             (List<Map<String, Object>>) structuredData.get("scheduleItems");
@@ -160,30 +156,33 @@ public class AIService {
                         for (int i = 0; i < scheduleItems.size(); i++) {
                             Map<String, Object> item = scheduleItems.get(i);
 
-                            // MARKER 이벤트 발송 (지도 마커용)
-                            Map<String, Object> markerData = new HashMap<>();
-                            markerData.put("wishlistId", item.get("wishlistId"));
-                            markerData.put("name", item.getOrDefault("placeName", "알 수 없음"));
-                            markerData.put("lat", item.getOrDefault("lat", 0.0));
-                            markerData.put("lng", item.getOrDefault("lng", 0.0));
-                            markerData.put("order", i + 1);
-                            markerData.put("description", item.getOrDefault("aiComment", ""));
+                            // SCHEDULE_ITEM 이벤트 발송 (지도 마커 + 일정 정보용)
+                            Map<String, Object> scheduleItemData = new HashMap<>();
+                            scheduleItemData.put("visitOrder", item.getOrDefault("visitOrder", i + 1));
+                            scheduleItemData.put("wishlistId", item.get("wishlistId"));
+                            scheduleItemData.put("placeName", item.getOrDefault("placeName", "알 수 없음"));
+                            scheduleItemData.put("lat", item.getOrDefault("lat", 0.0));
+                            scheduleItemData.put("lng", item.getOrDefault("lng", 0.0));
+                            scheduleItemData.put("arrivalTime", item.get("arrivalTime"));
+                            scheduleItemData.put("durationMinutes", item.get("durationMinutes"));
+                            scheduleItemData.put("aiComment", item.getOrDefault("aiComment", ""));
 
                             onEvent.accept(Map.of(
-                                "type", "MARKER",
-                                "data", markerData
+                                "type", "SCHEDULE_ITEM",
+                                "data", scheduleItemData
                             ));
                         }
                     }
 
                     // AI 응답 저장
-                    saveAIMessage(conversation, fullResponse, structuredData);
+                    AIMessage savedMessage = saveAIMessage(conversation, fullResponse, structuredData);
 
                     // DONE 이벤트 전송 (스트림 종료)
                     onEvent.accept(Map.of(
                         "type", "DONE",
                         "data", Map.of(
                             "message", "응답 완료",
+                            "messageId", savedMessage.getId(),
                             "hasStructuredData", structuredData != null
                         )
                     ));
@@ -258,8 +257,11 @@ public class AIService {
         // ScheduleService를 통해 일괄 추가
         scheduleService.batchAddScheduleItems(tripId, scheduleItems);
 
-        log.info("AI 일정 적용 완료: conversationId={}, wishlistIds={}, items={}",
-            conversationId, wishlistIds, scheduleItems.size());
+        // 위시리스트 상태 업데이트: Schedule에 추가되었으므로 isScheduled = true, status = ARCHIVED
+        orderedWishlistItems.forEach(WishlistItem::markAsScheduled);
+
+        log.info("AI 일정 적용 완료: conversationId={}, wishlistIds={}, items={}, archived={}",
+            conversationId, wishlistIds, scheduleItems.size(), orderedWishlistItems.size());
     }
 
     /**
@@ -369,12 +371,11 @@ public class AIService {
                         continue;
                     }
 
-                    // WishlistItem 생성 (isAiSuggested=true)
+                    // WishlistItem 생성 (isAiSuggested=true, status=BOOKMARKED가 기본값)
                     WishlistItem wishlistItem = WishlistItem.builder()
                         .trip(trip)
                         .place(place)
                         .isAiSuggested(true)  // AI가 자동 추천한 항목임을 표시
-                        .isSelectedForToday(false)
                         .isScheduled(false)
                         .build();
 
@@ -696,12 +697,14 @@ public class AIService {
             - 여행 스타일: %s
 
             규칙:
-            1. 사용자의 위시리스트를 우선 포함
-            2. 동선을 고려한 효율적인 경로
-            3. 카테고리 균형 (관광지, 맛집, 카페)
-            4. 여행 스타일에 맞는 일정 밀도
-            5. 당일치기 여행이므로 하루 일정만 작성
-            6. 사용자가 장소 추천을 요청하면 실제 존재하는 인기 명소를 추천하고 좌표를 포함하세요
+            1. **중요: 사용자가 특정 지역을 명시한 경우 (예: "제주도 일정 짜줘"), 위시리스트에서 해당 지역의 장소만 사용하세요**
+            2. **위시리스트에 해당 지역 장소가 없거나 부족한 경우, 사용자에게 "위시리스트에 [지역명] 장소가 없습니다. 위시리스트를 먼저 추가하시거나, 다른 지역으로 일정을 짜드릴까요?" 라고 물어보세요**
+            3. 사용자가 지역을 명시하지 않은 경우에만 위시리스트 전체를 사용
+            4. 동선을 고려한 효율적인 경로
+            5. 카테고리 균형 (관광지, 맛집, 카페)
+            6. 여행 스타일에 맞는 일정 밀도
+            7. 당일치기 여행이므로 하루 일정만 작성
+            8. 사용자가 장소 추천을 요청하면 실제 존재하는 인기 명소를 추천하고 좌표를 포함하세요
 
             응답 형식:
             1. 친근한 설명
@@ -778,9 +781,17 @@ public class AIService {
      */
     private Map<String, Object> extractStructuredData(String text) {
         try {
+            log.info("extractStructuredData 호출 - text length: {}", text.length());
+            log.info("extractStructuredData - 첫 100자: {}", text.length() > 100 ? text.substring(0, 100) : text);
+
             // JSON 배열 또는 객체 추출
             String jsonText = extractJsonArray(text);
+            log.info("extractJsonArray 결과 - jsonText length: {}, content: {}",
+                jsonText != null ? jsonText.length() : 0,
+                jsonText != null && jsonText.length() > 200 ? jsonText.substring(0, 200) + "..." : jsonText);
+
             if (jsonText == null || jsonText.isEmpty()) {
+                log.warn("JSON 추출 실패 - jsonText is null or empty");
                 return null;
             }
 
@@ -817,8 +828,8 @@ public class AIService {
     }
 
     @Transactional
-    public void saveAIMessage(AIConversation conversation, String content,
-                             Map<String, Object> structuredData) {
+    public AIMessage saveAIMessage(AIConversation conversation, String content,
+                                   Map<String, Object> structuredData) {
         AIMessage message = AIMessage.builder()
             .conversation(conversation)
             .role(AIMessage.Role.AI)
@@ -826,7 +837,7 @@ public class AIService {
             .structuredData(structuredData)
             .build();
 
-        messageRepository.save(message);
+        return messageRepository.save(message);
     }
 
     private Trip getTripById(Long tripId) {
