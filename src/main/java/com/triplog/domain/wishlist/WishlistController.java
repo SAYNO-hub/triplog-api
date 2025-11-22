@@ -2,10 +2,12 @@ package com.triplog.domain.wishlist;
 
 import com.triplog.dto.WishlistAddRequest;
 import com.triplog.dto.WishlistResponseDto;
+import com.triplog.dto.WishlistStatusUpdateRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,12 +44,13 @@ public class WishlistController {
 
             **지도/AI플래너 왼쪽 목록 표시**
             - 여행에 추가된 모든 위시리스트 장소를 가져옵니다
-            - status 필터로 일정 미확정(UNSET) / 일정 확정(SCHEDULED) 구분 가능
             - 각 항목에는 장소 정보(이름, 주소, 이미지 등)가 포함됩니다
             - 지도 마커로 표시할 수 있습니다
 
-            **쿼리 파라미터:**
-            - status (선택): "UNSET" (일정 미확정) 또는 "SCHEDULED" (일정 확정)
+            **2-stage wishlist 시스템:**
+            - BOOKMARKED: 위시리스트에 저장된 기본 상태
+            - TODAY_SCHEDULE: 오늘 여행에 포함하고 싶은 항목 (AI 추천 대상)
+            - ARCHIVED: 보관함으로 이동된 항목
             """
     )
     @ApiResponses({
@@ -60,26 +63,55 @@ public class WishlistController {
                     value = """
                         [
                           {
-                            "wishlistId": 111,
-                            "status": "UNSET",
+                            "wishlistId": 8,
+                            "tripId": 1,
+                            "status": "TODAY_SCHEDULE",
                             "place": {
-                              "placeId": 100,
-                              "placeName": "제주오설록 티뮤지엄",
-                              "address": "제주 서귀포시 안덕면 신화역사로 15",
-                              "imageUrl": "https://example.com/image.jpg"
+                              "placeId": "107",
+                              "kakaoPlaceId": "7913306",
+                              "name": "해운대해수욕장",
+                              "category": "해수욕장,해변",
+                              "address": "부산 해운대구 우동",
+                              "lat": 35.1585232,
+                              "lng": 129.1598547,
+                              "imageUrl": null,
+                              "phone": "051-749-7612"
                             },
-                            "createdAt": "2025-10-01T10:00:00"
+                            "createdAt": "2025-11-20T22:36:32.291671"
                           },
                           {
-                            "wishlistId": 112,
-                            "status": "SCHEDULED",
+                            "wishlistId": 2,
+                            "tripId": 1,
+                            "status": "BOOKMARKED",
                             "place": {
-                              "placeId": 101,
-                              "placeName": "성산일출봉",
-                              "address": "제주 서귀포시 성산읍 성산리",
-                              "imageUrl": "https://example.com/image2.jpg"
+                              "placeId": "101",
+                              "kakaoPlaceId": "kakao-101",
+                              "name": "성산일출봉",
+                              "category": "관광지",
+                              "address": "제주 서귀포시 성산읍 일출로 284-12",
+                              "lat": 33.4583,
+                              "lng": 126.9417,
+                              "imageUrl": null,
+                              "phone": null
                             },
-                            "createdAt": "2025-10-01T11:00:00"
+                            "createdAt": "2025-11-13T11:46:23.22092"
+                          },
+                          {
+                            "wishlistId": 1,
+                            "tripId": 1,
+                            "status": "ARCHIVED",
+                            "place": {
+                              "placeId": "100",
+                              "kakaoPlaceId": "kakao-100",
+                              "name": "제주국제공항",
+                              "category": "공항",
+                              "address": "제주 제주시 공항로 2",
+                              "lat": 33.5067,
+                              "lng": 126.4927,
+                              "imageUrl": null,
+                              "phone": null
+                            },
+                            "createdAt": "2025-11-13T11:26:46.495154"
                           }
                         ]
                         """
@@ -115,9 +147,31 @@ public class WishlistController {
             **지도 마커 추가 기능**
             - 장소 검색 결과에서 마음에 드는 장소를 선택하여 위시리스트에 추가합니다
             - 추가된 장소는 지도에 마커로 표시됩니다
-            - status는 기본적으로 "UNSET" (일정 미확정) 상태로 생성됩니다
-            - 나중에 AI 플래너로 일정을 확정하면 "SCHEDULED"로 변경됩니다
-            """
+            - status는 기본적으로 "BOOKMARKED" (즐겨찾기) 상태로 생성됩니다
+            - 나중에 오늘 일정에 포함하려면 "TODAY_SCHEDULE"로 변경합니다
+            """,
+        requestBody = @RequestBody(
+            description = "추가할 장소 정보",
+            required = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(
+                    name = "장소 추가 예시",
+                    value = """
+                        {
+                          "kakaoPlaceId": "7913306",
+                          "name": "해운대해수욕장",
+                          "category": "해수욕장,해변",
+                          "address": "부산 해운대구 우동",
+                          "lat": 35.1585232,
+                          "lng": 129.1598547,
+                          "imageUrl": null,
+                          "phone": "051-749-7612"
+                        }
+                        """
+                )
+            )
+        )
     )
     @ApiResponses({
         @ApiResponse(
@@ -128,23 +182,33 @@ public class WishlistController {
                 examples = @ExampleObject(
                     value = """
                         {
-                          "wishlistId": 111,
-                          "tripId": 456,
-                          "placeId": 100,
-                          "status": "UNSET",
-                          "createdAt": "2025-10-01T10:00:00"
+                          "wishlistId": 15,
+                          "tripId": 1,
+                          "status": "BOOKMARKED",
+                          "place": {
+                            "placeId": "115",
+                            "kakaoPlaceId": "7913306",
+                            "name": "해운대해수욕장",
+                            "category": "해수욕장,해변",
+                            "address": "부산 해운대구 우동",
+                            "lat": 35.1585232,
+                            "lng": 129.1598547,
+                            "imageUrl": null,
+                            "phone": "051-749-7612"
+                          },
+                          "createdAt": "2025-11-23T14:30:00"
                         }
                         """
                 )
             )
         ),
-        @ApiResponse(responseCode = "400", description = "잘못된 요청 (placeId 누락)"),
-        @ApiResponse(responseCode = "404", description = "여행 또는 장소를 찾을 수 없음")
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 (필수 필드 누락)"),
+        @ApiResponse(responseCode = "404", description = "여행을 찾을 수 없음")
     })
     @PostMapping
     public ResponseEntity<WishlistResponseDto> addWishlistItem(
         @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
-        @Parameter(description = "위시리스트 추가 정보", required = true) @Valid @RequestBody WishlistAddRequest request
+        @Valid @org.springframework.web.bind.annotation.RequestBody WishlistAddRequest request
     ) {
         log.info("위시리스트 추가: tripId={}, request={}", tripId, request);
 
@@ -194,5 +258,108 @@ public class WishlistController {
         wishlistService.removeWishlistItem(wishlistId);
 
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * 위시리스트 상태 변경
+     * PATCH /api/trips/{tripId}/wishlist/{wishlistId}/status
+     */
+    @Operation(
+        summary = "위시리스트 상태 변경",
+        description = """
+            위시리스트 항목의 상태를 변경합니다.
+
+            **상태 전환:**
+            - BOOKMARKED → TODAY_SCHEDULE: 오늘 포함 선택 (AI 추천 대상으로 지정)
+            - TODAY_SCHEDULE → BOOKMARKED: 오늘 포함 해제
+            - 모든 상태 → ARCHIVED: 보관함으로 이동
+
+            **2-stage wishlist 시스템:**
+            1. BOOKMARKED: 위시리스트에 저장된 기본 상태 (즐겨찾기)
+            2. TODAY_SCHEDULE: 오늘 여행 일정에 포함하고 싶은 항목 (AI가 이 항목들만 사용하여 일정 추천)
+            3. ARCHIVED: 보관함 (더 이상 사용하지 않는 항목)
+            """,
+        requestBody = @RequestBody(
+            description = "변경할 상태 정보",
+            required = true,
+            content = @Content(
+                mediaType = "application/json",
+                examples = {
+                    @ExampleObject(
+                        name = "오늘 일정에 추가",
+                        description = "BOOKMARKED → TODAY_SCHEDULE",
+                        value = """
+                            {
+                              "status": "TODAY_SCHEDULE"
+                            }
+                            """
+                    ),
+                    @ExampleObject(
+                        name = "보관함으로 이동",
+                        description = "모든 상태 → ARCHIVED",
+                        value = """
+                            {
+                              "status": "ARCHIVED"
+                            }
+                            """
+                    ),
+                    @ExampleObject(
+                        name = "즐겨찾기로 복원",
+                        description = "ARCHIVED → BOOKMARKED",
+                        value = """
+                            {
+                              "status": "BOOKMARKED"
+                            }
+                            """
+                    )
+                }
+            )
+        )
+    )
+    @ApiResponses({
+        @ApiResponse(
+            responseCode = "200",
+            description = "상태 변경 성공",
+            content = @Content(
+                mediaType = "application/json",
+                examples = @ExampleObject(
+                    value = """
+                        {
+                          "wishlistId": 8,
+                          "tripId": 1,
+                          "status": "TODAY_SCHEDULE",
+                          "place": {
+                            "placeId": "107",
+                            "kakaoPlaceId": "7913306",
+                            "name": "해운대해수욕장",
+                            "category": "해수욕장,해변",
+                            "address": "부산 해운대구 우동",
+                            "lat": 35.1585232,
+                            "lng": 129.1598547,
+                            "imageUrl": null,
+                            "phone": "051-749-7612"
+                          },
+                          "createdAt": "2025-11-20T22:36:32.291671"
+                        }
+                        """
+                )
+            )
+        ),
+        @ApiResponse(responseCode = "400", description = "잘못된 요청 (유효하지 않은 상태 값)"),
+        @ApiResponse(responseCode = "404", description = "위시리스트 항목을 찾을 수 없음")
+    })
+    @PatchMapping("/{wishlistId}/status")
+    public ResponseEntity<WishlistResponseDto> updateWishlistStatus(
+        @Parameter(description = "여행 ID", required = true) @PathVariable Long tripId,
+        @Parameter(description = "위시리스트 항목 ID", required = true) @PathVariable Long wishlistId,
+        @Valid @org.springframework.web.bind.annotation.RequestBody WishlistStatusUpdateRequest request
+    ) {
+        log.info("위시리스트 상태 변경: tripId={}, wishlistId={}, newStatus={}",
+                tripId, wishlistId, request.getStatus());
+
+        WishlistItem updatedItem = wishlistService.updateStatus(wishlistId, request.getStatus());
+        WishlistResponseDto response = WishlistResponseDto.from(updatedItem);
+
+        return ResponseEntity.ok(response);
     }
 }
