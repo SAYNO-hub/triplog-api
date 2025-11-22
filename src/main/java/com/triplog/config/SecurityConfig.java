@@ -114,7 +114,8 @@ public class SecurityConfig {
             .requestMatchers(
                 "/api/auth/**",           // 인증 관련 엔드포인트
                 "/api/test/**",           // 테스트 엔드포인트 (임시)
-                "/api/trips/*/ai/**"      // AI 엔드포인트 (임시 - 인증 우회 중)
+                "/api/trips/*/ai/**",     // AI 엔드포인트 (임시 - 인증 우회 중)
+                "/api/trips/*/wishlist/**" // 위시리스트 엔드포인트 (임시)
             );
     }
 
@@ -160,8 +161,11 @@ public class SecurityConfig {
                         "/actuator/**"
                 ).permitAll()
 
-                // AI 엔드포인트 (임시) - Spring Security 6에서 wildcard 패턴 정상 지원
+                // AI 및 위시리스트 엔드포인트 (임시 우회)
                 .requestMatchers("/api/trips/*/ai/**").permitAll()
+                .requestMatchers("/api/trips/*/wishlist/**").permitAll()
+
+                // 나머지 API는 인증 필요
                 .requestMatchers("/api/**").authenticated()
 
                 // 나머지는 일단 막기 (필요 시 permitAll로 변경)

@@ -126,11 +126,35 @@ public class WishlistService {
     }
 
     /**
-     * 오늘 포함 선택된 항목 조회
+     * 위시리스트 상태 변경
      */
-    public List<WishlistItem> getSelectedForToday(Long tripId) {
+    @Transactional
+    public WishlistItem updateStatus(Long wishlistItemId, WishlistItem.Status newStatus) {
+        WishlistItem wishlistItem = getWishlistItemById(wishlistItemId);
+
+        // 이미 일정에 추가된 경우 ARCHIVED로만 변경 가능
+        if (wishlistItem.getIsScheduled() && newStatus != WishlistItem.Status.ARCHIVED) {
+            throw new IllegalStateException("이미 일정에 추가된 장소는 ARCHIVED로만 변경 가능합니다");
+        }
+
+        wishlistItem.updateStatus(newStatus);
+        return wishlistItem;
+    }
+
+    /**
+     * 오늘 일정(TODAY_SCHEDULE) 상태인 항목 조회
+     */
+    public List<WishlistItem> getTodayScheduleItems(Long tripId) {
         Trip trip = getTripById(tripId);
-        return wishlistItemRepository.findByTripAndIsSelectedForToday(trip, true);
+        return wishlistItemRepository.findByTripAndStatus(trip, WishlistItem.Status.TODAY_SCHEDULE);
+    }
+
+    /**
+     * 특정 상태의 위시리스트 조회
+     */
+    public List<WishlistItem> getWishlistItemsByStatus(Long tripId, WishlistItem.Status status) {
+        Trip trip = getTripById(tripId);
+        return wishlistItemRepository.findByTripAndStatusOrderByCreatedAtDesc(trip, status);
     }
 
     /**

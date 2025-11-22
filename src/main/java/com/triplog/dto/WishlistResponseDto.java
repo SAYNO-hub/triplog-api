@@ -19,7 +19,7 @@ public class WishlistResponseDto {
     @Schema(description = "여행 ID", example = "1")
     private Long tripId;
 
-    @Schema(description = "상태", example = "ACTIVE")
+    @Schema(description = "상태", example = "BOOKMARKED")
     private String status;
 
     @Schema(description = "장소 정보")
@@ -33,7 +33,7 @@ public class WishlistResponseDto {
         return WishlistResponseDto.builder()
             .wishlistId(item.getId())
             .tripId(item.getTrip() != null ? item.getTrip().getId() : null)
-            .status("ACTIVE")
+            .status(item.getStatus() != null ? item.getStatus().name() : null)
             .place(PlaceResponseDto.from(item.getPlace()))
             .createdAt(item.getCreatedAt() != null ?
                 item.getCreatedAt().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) : null)
