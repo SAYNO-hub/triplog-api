@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.triplog.domain.photo.model.Photo;
 import com.triplog.domain.photo.repository.PhotoRepository;
+import com.triplog.domain.photo.service.PhotoService;
 import com.triplog.domain.schedule.ScheduleItemRepository;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.trip.TripRepository;
@@ -34,6 +35,7 @@ public class TripnoteService {
     private final ScheduleItemRepository scheduleItemRepository;
     private final TripnoteRepository tripnoteRepository;
     private final PhotoRepository photoRepository;
+    private final PhotoService photoService;
 
     private final OpenAIClient openAIClient;
     private final ObjectMapper objectMapper;
@@ -161,6 +163,26 @@ public class TripnoteService {
         return toDetailDto(saved);
     }
 
+    // === 트립노트 삭제 ===
+    @Transactional
+    public void deleteTripNote(Long userId, Long noteId) {
+        Tripnote tripnote = tripnoteRepository.findByUserIdAndId(userId, noteId)
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
+
+        if (!tripnote.isOwner(userId)) {
+            throw new IllegalArgumentException("TRIPNOTE_ACCESS_DENIED");
+        }
+
+        List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(tripnote);
+
+        photos.forEach(photo -> {
+            photoService.deletePhoto(userId, noteId, photo.getId());
+        });
+
+        tripnoteRepository.delete(tripnote);
+    }
+
+    // === 트립노트 커버 변경 ===
     @Transactional
     public CoverPhotoResponseDto changeCover(Long userId, Long noteId, Long photoId) {
         Tripnote note = tripnoteRepository.findById(noteId)

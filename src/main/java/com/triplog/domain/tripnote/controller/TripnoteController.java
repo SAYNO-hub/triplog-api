@@ -66,6 +66,16 @@ public class TripnoteController {
         return ResponseEntity.ok(TripnoteDetailResponse.from(dto, photos));
     }
 
+    @DeleteMapping("/{noteId}")
+    @TripnoteApiDocs.DeleteTripnote
+    public ResponseEntity<Void> deleteTripnote(
+            @RequestHeader("X-User-Id") Long userId,
+            @PathVariable Long noteId
+    ) {
+        tripnoteService.deleteTripNote(userId, noteId);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/{noteId}/ai")
     @TripnoteApiDocs.GenerateTripnoteContentWithAI
     public ResponseEntity<TripnoteDetailDto> generateTripnoteWithAI(

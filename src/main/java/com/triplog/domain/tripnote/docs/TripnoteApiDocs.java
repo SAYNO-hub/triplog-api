@@ -179,6 +179,41 @@ public final class TripnoteApiDocs {
     @Target(METHOD)
     @Retention(RUNTIME)
     @Operation(
+            summary = "트립노트 삭제",
+            description = """
+                트립노트를 삭제합니다.
+                                
+                ### 동작
+                - S3 에 업로드된 모든 사진 파일 삭제
+                - 연관된 Photo 엔티티 삭제
+                - Tripnote 엔티티 **완전 삭제(하드 딜리트)** 처리
+
+                ### 요청 정보
+                - Header `X-User-Id` : 로그인한 사용자 ID
+                - Path `noteId` : 삭제할 트립노트 ID
+                """,
+            parameters = {
+                    @Parameter(
+                            name = "noteId",
+                            description = "삭제할 트립노트 ID",
+                            required = true,
+                            example = "12"
+                    )
+            }
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "트립노트 삭제 성공"),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청"),
+            @ApiResponse(responseCode = "401", description = "인증 실패"),
+            @ApiResponse(responseCode = "403", description = "권한 없음 (본인의 트립노트가 아닌 경우)"),
+            @ApiResponse(responseCode = "404", description = "트립노트를 찾을 수 없음")
+    })
+    public @interface DeleteTripnote {}
+
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
+    @Operation(
             summary = "AI 트립노트 본문 생성 (기존 초안 noteId에 AI가 내용 채움)",
             description = """
                     초안(Draft)으로 생성된 트립노트(noteId)에 대해  

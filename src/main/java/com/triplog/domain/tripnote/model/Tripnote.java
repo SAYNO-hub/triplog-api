@@ -73,4 +73,17 @@ public class Tripnote {
     public boolean isOwner(Long userId) {
         return user != null && user.getId().equals(userId);
     }
+
+    public void updateContent(String content) {
+        this.content = content;
+
+        if (this.status == TripnoteStatus.GENERATED) {
+            this.status = TripnoteStatus.EDITED;
+        }
+        // DRAFT 상태에서 수정하는 경우엔 그대로 두고 싶다면 else 생략
+    }
+
+    public void updateTravelDate(LocalDate travelDate) {
+        this.travelDate = travelDate;
+    }
 }
