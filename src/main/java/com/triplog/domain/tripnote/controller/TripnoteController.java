@@ -9,8 +9,6 @@ import com.triplog.dto.tripnote.TripnoteApiResponseDto.TripnoteDetailResponse;
 import com.triplog.dto.tripnote.TripnoteApiResponseDto.TripnotePageResponse;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
-import com.triplog.dto.tripnote.TripnoteUpdateRequestDto;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -68,19 +66,7 @@ public class TripnoteController {
         return ResponseEntity.ok(TripnoteDetailResponse.from(dto, photos));
     }
 
-    @PatchMapping("/{noteId}")
-    @TripnoteApiDocs.UpdateTripnote
-    public ResponseEntity<TripnoteDetailDto> updateTripnote(
-            @RequestHeader("X-User-Id") Long userId,
-            @PathVariable Long noteId,
-            @RequestBody @Valid TripnoteUpdateRequestDto request
-    ) {
-        TripnoteDetailDto dto = tripnoteService.updateTripnote(userId, noteId, request);
-        return ResponseEntity.ok(dto);
-    }
-
     @DeleteMapping("/{noteId}")
-    @TripnoteApiDocs.DeleteTripnote
     public ResponseEntity<Void> deleteTripnote(
             @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long noteId
