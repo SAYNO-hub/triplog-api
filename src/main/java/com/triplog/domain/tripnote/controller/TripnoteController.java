@@ -69,7 +69,7 @@ public class TripnoteController {
     }
 
     @PatchMapping("/{noteId}")
-//    @TripnoteApiDocs.UpdateTripnote
+    @TripnoteApiDocs.UpdateTripnote
     public ResponseEntity<TripnoteDetailDto> updateTripnote(
             @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long noteId,
@@ -80,7 +80,7 @@ public class TripnoteController {
     }
 
     @DeleteMapping("/{noteId}")
-//    @TripnoteApiDocs.DeleteTripnote
+    @TripnoteApiDocs.DeleteTripnote
     public ResponseEntity<Void> deleteTripnote(
             @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long noteId
