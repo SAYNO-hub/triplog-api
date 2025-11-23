@@ -56,7 +56,7 @@ public final class ShareLinkApiDocs {
                                     name = "Create ShareLink Request",
                                     value = """
                                             {
-                                              "tripnoteId": 1
+                                              "noteId": 1
                                             }
                                             """
                             )
@@ -73,7 +73,7 @@ public final class ShareLinkApiDocs {
                                             value = """
                                                     {
                                                       "shareLinkId": 12,
-                                                      "tripnoteId": 1,
+                                                      "noteId": 1,
                                                       "shareToken": "abc123xyzToken",
                                                       "url": "https://triplog.app/public/share/abc123xyzToken",
                                                       "createdAt": "2025-11-12T01:23:45Z",
@@ -119,7 +119,7 @@ public final class ShareLinkApiDocs {
                                             value = """
                                                     {
                                                       "shareLinkId": 12,
-                                                      "tripnoteId": 1,
+                                                      "noteId": 1,
                                                       "shareToken": "abc123xyzToken",
                                                       "url": "https://triplog.app/public/share/abc123xyzToken",
                                                       "createdAt": "2025-11-12T01:23:45Z",
@@ -167,7 +167,7 @@ public final class ShareLinkApiDocs {
                                             value = """
                                                     {
                                                       "tripnote": {
-                                                        "tripnoteId": 1,
+                                                        "noteId": 1,
                                                         "title": "2025.11.02",
                                                         "oneLineSummary": "경복궁부터 북촌까지 서울의 가을을 걸었던 하루",
                                                         "ownerNickname": "구름이",
@@ -215,7 +215,7 @@ public final class ShareLinkApiDocs {
                                             name = "Public Share Photos Example",
                                             value = """
                                                     {
-                                                       "tripnoteId": 1,
+                                                       "noteId": 1,
                                                        "photos": [
                                                             {
                                                                "photoId": 10,

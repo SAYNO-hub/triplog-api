@@ -8,8 +8,8 @@ import com.triplog.domain.tripnote.model.Tripnote;
 import com.triplog.domain.tripnote.repository.TripnoteRepository;
 import com.triplog.dto.share.PublicSharePhotosResponseDto;
 import com.triplog.dto.share.PublicTripnoteShareResponseDto;
-import com.triplog.dto.share.ShareLinkDto.CreateRequest;
 import com.triplog.dto.share.ShareLinkDto.ShareLinkResponse;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -54,19 +54,19 @@ public class ShareLinkService {
     /**
      * 공유 링크 생성
      */
-    public ShareLinkResponse createShareLink(Long userId, CreateRequest request) {
+    public ShareLinkResponse createShareLink(Long userId, Long noteId) {
 
-        Tripnote note = tripnoteRepository.findById(request.getNoteId())
-                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
-
-        if (!note.isOwner(userId)) {
-            throw new IllegalArgumentException("TRIPNOTE_FORBIDDEN");
+        if (noteId == null) {
+            throw new IllegalArgumentException("TRIPNOTE_ID_MUST_NOT_BE_NULL");
         }
+
+        Tripnote tripnote = tripnoteRepository.findById(noteId)
+                .orElseThrow(() -> new EntityNotFoundException("TRIPNOTE_NOT_FOUND"));
 
         List<ShareLink> existingLinks =
                 shareLinkRepository.findByTripnoteAndOwnerOrderByCreatedAtDesc(
-                        note,
-                        note.getUser()
+                        tripnote,
+                        tripnote.getUser()
                 );
 
         ShareLink activeLink = existingLinks.stream()
@@ -80,8 +80,8 @@ public class ShareLinkService {
         }
 
         ShareLink link = ShareLink.create(
-                note,
-                note.getUser(),
+                tripnote,
+                tripnote.getUser(),
                 generateShareLinkId(),
                 generateShareToken()
         );
