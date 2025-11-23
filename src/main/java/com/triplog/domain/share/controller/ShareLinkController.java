@@ -8,7 +8,6 @@ import com.triplog.dto.share.ShareLinkDto.CreateRequest;
 import com.triplog.dto.share.ShareLinkDto.ShareLinkResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,18 +19,17 @@ public class ShareLinkController {
 
     private final ShareLinkService shareLinkService;
 
-    // === 1) 공유 링크 생성 (Auth 필요) ===
+    // === 공유 링크 생성 (Auth 필요) ===
     @PostMapping("/share-links")
     @ShareLinkApiDocs.CreateShareLink
     public ResponseEntity<ShareLinkResponse> createShareLink(
             @RequestHeader("X-User-Id") Long userId,
             @RequestBody CreateRequest request
     ) {
-        ShareLinkResponse response = shareLinkService.createShareLink(userId, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.ok(shareLinkService.createShareLink(userId, request.getNoteId()));
     }
 
-    // === 2) 내 공유 링크 단건 조회 (Auth 필요) ===
+    // === 내 공유 링크 단건 조회 (Auth 필요) ===
     @GetMapping("/share-links/{shareLinkId}")
     @ShareLinkApiDocs.GetMyShareLink
     public ResponseEntity<ShareLinkResponse> getMyShareLink(
@@ -42,7 +40,7 @@ public class ShareLinkController {
         return ResponseEntity.ok(response);
     }
 
-    // === 3) (Public) 공유 링크 메타 조회 ===
+    // === (Public) 공유 링크 메타 조회 ===
     @GetMapping("/public/share/{shareToken}")
     @SecurityRequirement(name = "")
     @ShareLinkApiDocs.GetPublicShareMeta
@@ -53,7 +51,7 @@ public class ShareLinkController {
         return ResponseEntity.ok(response);
     }
 
-    // === 4) (Public) 공유 링크 사진 리스트 조회 ===
+    // === (Public) 공유 링크 사진 리스트 조회 ===
     @GetMapping("/public/share/{shareToken}/photos")
     @ShareLinkApiDocs.GetPublicSharePhotos
     public ResponseEntity<PublicSharePhotosResponseDto> getPublicSharePhotos(

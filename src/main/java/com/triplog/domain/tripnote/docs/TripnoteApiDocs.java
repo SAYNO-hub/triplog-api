@@ -65,7 +65,7 @@ public final class TripnoteApiDocs {
                                               "content": [
                                                 {
                                                   "tripnote": {
-                                                    "tripnoteId": 1,
+                                                    "noteId": 1,
                                                     "travelDate": "2025-11-02",
                                                     "title": "2025.11.02",
                                                     "content": "오늘은 제주도에서 힐링하는 하루...",
@@ -124,7 +124,7 @@ public final class TripnoteApiDocs {
                                             value = """
                                             {
                                               "tripnote": {
-                                                "tripnoteId": 1,
+                                                "noteId": 1,
                                                 "travelDate": "2025-11-02",
                                                 "content": "오늘은 제주도에서 힐링하는 하루...",
                                                 "trip": {
@@ -261,7 +261,7 @@ public final class TripnoteApiDocs {
                             name = "Tripnote Photos Example",
                             value = """
                         {
-                          "tripnoteId": 1,
+                          "noteId": 1,
                           "coverPhotoId": 10,
                           "photos": [
                             {
@@ -309,7 +309,7 @@ public final class TripnoteApiDocs {
 
 
                     - Header `X-User-Id`: 로그인한 사용자 ID
-                    - Path `tripnoteId`: 사진을 연결할 트립노트 ID
+                    - Path `noteId`: 사진을 연결할 트립노트 ID
                     - FormData `files`: 업로드할 이미지 파일 목록 (최소 1장 이상)
                     - FormData `coverIndex`(optional): 대표 이미지로 사용할 인덱스 (0 기반, 미지정 시 0번)
 
@@ -330,7 +330,7 @@ public final class TripnoteApiDocs {
                             name = "Upload Tripnote Photos Response",
                             value = """
                             {
-                              "tripnoteId": 1,
+                              "noteId": 1,
                               "coverPhotoId": 10,
                               "photos": [
                                 {
@@ -446,7 +446,7 @@ public final class TripnoteApiDocs {
                             name = "Get Tripnote Cover Example",
                             value = """
                                     {
-                                        "tripnoteId": 1,
+                                        "noteId": 1,
                                         "coverPhotoId": 10,
                                         "coverPhoto": {
                                           "photoId": 10,
@@ -480,11 +480,11 @@ public final class TripnoteApiDocs {
                     
                     ### 요청 정보
                     - Header `X-User-Id` : 로그인한 사용자 ID
-                    - Path `tripnoteId` : 커버를 변경할 트립노트 ID
+                    - Path `noteId` : 커버를 변경할 트립노트 ID
                     - Path `photoId` : 커버로 지정할 사진 ID
 
                     ### 유효성 / 권한 체크
-                    - 요청한 `tripnoteId` 에 해당하는 트립노트가 존재하지 않으면 `TRIPNOTE_NOT_FOUND`
+                    - 요청한 `noteId` 에 해당하는 트립노트가 존재하지 않으면 `TRIPNOTE_NOT_FOUND`
                     - 요청한 `photoId` 가 해당 트립노트에 속하지 않으면 `PHOTO_NOT_FOUND`
                     - 로그인한 사용자가 트립노트의 소유자가 아니면 `TRIPNOTE_ACCESS_DENIED`
 
@@ -502,7 +502,7 @@ public final class TripnoteApiDocs {
                             name = "Change Cover Response Example",
                             value = """
                                     {
-                                       "tripnoteId": 1,
+                                       "noteId": 1,
                                        "coverPhotoId": 10,
                                        "coverPhoto": {
                                          "photoId": 10,
