@@ -67,6 +67,7 @@ public class TripnoteController {
     }
 
     @DeleteMapping("/{noteId}")
+    @TripnoteApiDocs.DeleteTripnote
     public ResponseEntity<Void> deleteTripnote(
             @RequestHeader("X-User-Id") Long userId,
             @PathVariable Long noteId
