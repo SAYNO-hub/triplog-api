@@ -179,42 +179,6 @@ public final class TripnoteApiDocs {
     @Target(METHOD)
     @Retention(RUNTIME)
     @Operation(
-            summary = "트립노트 내용 수정",
-            description = """
-                작성된 트립노트의 내용을 직접 수정합니다.
-                                
-                ### 동작
-                - 트립노트 `content` 내용을 수정합니다.
-                - 기존 상태가 `GENERATED`(AI 생성) 이었다면 수정 시 `EDITED` 로 상태 변경됩니다.
-                - travelDate 수정 가능 (옵션)
-
-                ### 요청 정보
-                - Header `X-User-Id` : 로그인한 사용자 ID
-                - Path `noteId` : 수정할 트립노트 ID
-                - Body `content`, `travelDate(optional)`
-                """,
-            parameters = {
-                    @Parameter(
-                            name = "noteId",
-                            description = "수정할 트립노트 ID",
-                            required = true,
-                            example = "12"
-                    )
-            }
-    )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "트립노트 수정 성공"),
-            @ApiResponse(responseCode = "400", description = "잘못된 요청 (유효하지 않은 내용 등)"),
-            @ApiResponse(responseCode = "401", description = "인증 실패"),
-            @ApiResponse(responseCode = "403", description = "권한 없음 (본인의 트립노트가 아닌 경우)"),
-            @ApiResponse(responseCode = "404", description = "트립노트를 찾을 수 없음")
-    })
-    public @interface UpdateTripnote {}
-
-    @Documented
-    @Target(METHOD)
-    @Retention(RUNTIME)
-    @Operation(
             summary = "트립노트 삭제",
             description = """
                 트립노트를 삭제합니다.
