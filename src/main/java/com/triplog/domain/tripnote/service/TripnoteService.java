@@ -14,6 +14,7 @@ import com.triplog.dto.photo.CoverPhotoResponseDto;
 import com.triplog.dto.photo.PhotoResponseDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
+import com.triplog.dto.tripnote.TripnoteUpdateRequestDto;
 import com.triplog.external.OpenAIClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -161,6 +162,19 @@ public class TripnoteService {
 
         Tripnote saved = tripnoteRepository.save(note);
         return toDetailDto(saved);
+    }
+
+    // === 트립노트 수정 ===
+    @Transactional
+    public TripnoteDetailDto updateTripnote(Long userId, Long noteId, TripnoteUpdateRequestDto request) {
+        Tripnote note = tripnoteRepository.findByUserIdAndId(userId, noteId)
+                .orElseThrow(() -> new NoSuchElementException("TRIPNOTE_NOT_FOUND"));
+
+        if (request.getContent() != null && !request.getContent().isBlank()) {
+            note.updateContent(request.getContent());
+        }
+
+        return toDetailDto(note);
     }
 
     // === 트립노트 삭제 ===
