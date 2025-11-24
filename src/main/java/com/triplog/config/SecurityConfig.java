@@ -17,8 +17,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.web.cors.CorsConfiguration;
 
 import java.util.List;
@@ -47,68 +45,15 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    /**
-     * TODO: [임시] JwtAuthenticationFilter @Bean 등록 제거
-     *
-     * 문제: 커스텀 필터를 @Bean으로 등록하면 web.ignoring()이 작동하지 않는 이슈 발생
-     * 임시 해결: @Bean 등록을 제거하고 filterChain 내부에서 직접 인스턴스 생성 (line 147)
-     *
-     * 최종 목표:
-     * - web.ignoring() 제거
-     * - 필터를 @Bean으로 등록하여 Spring 컨테이너가 관리하도록 변경
-     * - permitAll() 방식으로 전환하여 필터는 실행되되 인증만 건너뛰도록 수정
-     */
-    // @Bean
-    // public JwtAuthenticationFilter jwtAuthenticationFilter() {
-    //     return new JwtAuthenticationFilter(jweProvider);
-    // }
-
-    /**
-     * TODO: [임시] UserDetailsService 빈 제공
-     *
-     * 목적: Spring Security가 기본적으로 생성하는 InMemoryUserDetailsManager 자동 생성을 방지
-     * 이유: UserDetailsService 빈이 없으면 Spring Boot가 콘솔에 임의 비밀번호를 출력하고
-     *       기본 인증 시스템을 활성화하는데, 이 프로젝트는 JWT 기반 인증을 사용하므로 불필요
-     *
-     * 현재 상태: 실제로는 사용되지 않는 더미(dummy) 빈
-     *
-     * 최종 목표:
-     * - JWT 인증 완전 구현 후에도 이 빈은 유지 필요 (기본 UserDetailsService 생성 방지용)
-     * - 또는 application.yml에 spring.security.user 비활성화 설정 추가
-     */
+    /** JWT 기반 인증만 사용하므로 기본 UserDetailsService 자동 생성 방지 용도 */
     @Bean
     public UserDetailsService userDetailsService() {
         return new InMemoryUserDetailsManager();
     }
 
-    /**
-     * TODO: [임시] WebSecurity 설정 - 특정 경로는 Spring Security 필터 체인을 완전히 우회
-     *
-     * ⚠️ 보안 리스크: 현재 web.ignoring()으로 인증을 완전히 우회하고 있음
-     *
-     * 현재 우회 중인 엔드포인트:
-     * - /api/auth/**         : 로그인/회원가입 등 인증 관련 (정상)
-     * - /api/test/**         : 테스트용 엔드포인트 (임시)
-     *
-     *
-     * 최종 목표:
-     * - web.ignoring() 메서드 전체 제거
-     * - /api/auth/** 만 permitAll()로 설정(반영 완료)
-     * - /api/test/** 제거 또는 dev 프로필에서만 활성화
-     * - AI 엔드포인트는 인증 필수로 변경(반영 완료) + 여행 소유권 검증 추가
-     * - filterChain의 authorizeHttpRequests에서 permitAll()로 관리 (필터는 실행되도록)
-     *
-     * 운영 배포 전 필수 작업:
-     * ✅ JWT 인증 완전 구현 및 테스트
-     * ✅ 이 메서드 제거 또는 /api/auth/** 만 남기기
-     */
     @Bean
-    public WebSecurityCustomizer webSecurityCustomizer() {
-        return (web) -> web.ignoring()
-            .requestMatchers(
-                "/api/auth/**",           // 인증 관련 엔드포인트
-                "/api/test/**"           // 테스트 엔드포인트 (임시)
-            );
+    public JwtAuthenticationFilter jwtAuthenticationFilter() {
+        return new JwtAuthenticationFilter(jweProvider);
     }
 
     @Bean
@@ -139,13 +84,11 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // CORS preflight (OPTIONS 요청 전부 허용)
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-
                 .requestMatchers(
                         "/v3/api-docs/**",
                         "/swagger-ui.html",
                         "/swagger-ui/**"
                 ).permitAll()
-
                 .requestMatchers(
                         "/api/auth/**",
                         "/api/public/**",
@@ -153,8 +96,6 @@ public class SecurityConfig {
                         "/actuator/**"
                 ).permitAll()
                 .requestMatchers("/api/**").authenticated()
-
-                // 나머지는 일단 막기 (필요 시 permitAll로 변경)
                 .anyRequest().denyAll()
             )
 
@@ -172,17 +113,7 @@ public class SecurityConfig {
                 })
             )
 
-            /**
-             * TODO: [임시] JwtAuthenticationFilter 직접 인스턴스 생성
-             *
-             * 문제: 필터를 @Bean으로 등록하면 web.ignoring()이 작동하지 않는 Spring Security 이슈
-             * 임시 해결: @Bean 등록 없이 여기서 직접 new JwtAuthenticationFilter() 생성
-             *
-             * 최종 목표:
-             * - web.ignoring() 제거 후 필터를 @Bean으로 등록하여 Spring 컨테이너가 관리하도록 변경
-             * - 의존성 주입 및 테스트 용이성 향상
-             */
-            .addFilterBefore(new JwtAuthenticationFilter(jweProvider), UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
