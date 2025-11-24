@@ -21,6 +21,19 @@ import java.time.LocalDateTime;
 @Builder
 public class WishlistItem {
 
+    /**
+     * 위시리스트 아이템 상태
+     *
+     * BOOKMARKED: 위시리스트에 저장된 기본 상태 (즐겨찾기)
+     * TODAY_SCHEDULE: 오늘 여행 일정에 포함하고 싶은 항목으로 선택한 상태 (AI에게 전달됨)
+     * ARCHIVED: 보관함 (더 이상 사용하지 않는 항목, 일정 확정 후 이동)
+     */
+    public enum Status {
+        BOOKMARKED,      // 즐겨찾기 (1차 담기) - 위시리스트 추가 시 기본값
+        TODAY_SCHEDULE,  // 오늘의 일정 (2차 선택) - AI 추천 대상
+        ARCHIVED         // 보관함 (삭제/완료 처리)
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -40,10 +53,19 @@ public class WishlistItem {
     @Builder.Default
     private Boolean isAiSuggested = false;
 
-    @Column(nullable = false)
+    /**
+     * 위시리스트 아이템 상태
+     * 기본값: BOOKMARKED (위시리스트에 추가된 상태)
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     @Builder.Default
-    private Boolean isSelectedForToday = false;
+    private Status status = Status.BOOKMARKED;
 
+    /**
+     * 실제 Schedule 엔티티에 추가되어 확정된 일정인지 여부
+     * AI 추천 후 사용자가 확정하면 true로 변경
+     */
     @Column(nullable = false)
     @Builder.Default
     private Boolean isScheduled = false;
@@ -57,24 +79,49 @@ public class WishlistItem {
         this.userMemo = memo;
     }
 
-    // 오늘 포함 선택
+    /**
+     * 상태 변경
+     */
+    public void updateStatus(Status newStatus) {
+        this.status = newStatus;
+    }
+
+    /**
+     * 오늘 포함 선택 - BOOKMARKED → TODAY_SCHEDULE
+     */
     public void selectForToday() {
-        this.isSelectedForToday = true;
+        this.status = Status.TODAY_SCHEDULE;
     }
 
-    // 오늘 포함 선택 해제
+    /**
+     * 오늘 포함 선택 해제 - TODAY_SCHEDULE → BOOKMARKED
+     */
     public void unselectForToday() {
-        this.isSelectedForToday = false;
+        this.status = Status.BOOKMARKED;
     }
 
-    // 일정에 추가됨
+    /**
+     * 보관함으로 이동
+     */
+    public void archive() {
+        this.status = Status.ARCHIVED;
+    }
+
+    /**
+     * 일정에 추가됨 (AI 추천 후 사용자가 확정)
+     * isScheduled = true로 변경하고, 상태를 ARCHIVED로 이동
+     */
     public void markAsScheduled() {
         this.isScheduled = true;
-        this.isSelectedForToday = false; // 일정 확정되면 선택 해제
+        this.status = Status.ARCHIVED; // 일정 확정되면 보관함으로 이동
     }
 
-    // 일정에서 제거됨
+    /**
+     * 일정에서 제거됨
+     * isScheduled = false로 변경하고, 상태를 BOOKMARKED로 되돌림
+     */
     public void unmarkAsScheduled() {
         this.isScheduled = false;
+        this.status = Status.BOOKMARKED; // 일정 제거되면 다시 북마크 상태로
     }
 }
