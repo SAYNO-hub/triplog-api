@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -18,6 +17,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.boot.autoconfigure.security.servlet.PathRequest;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.web.cors.CorsConfiguration;
 
 import java.util.List;
@@ -88,17 +89,23 @@ public class SecurityConfig {
      * 현재 우회 중인 엔드포인트:
      * - /api/auth/**         : 로그인/회원가입 등 인증 관련 (정상)
      * - /api/test/**         : 테스트용 엔드포인트 (임시)
+     * - /api/trips/&ast;/ai/** : AI 기능 엔드포인트 (임시 - Swagger/프론트 테스트 편의를 위해)
      *
+     * 문제점:
+     * 1. AI 엔드포인트가 인증 없이 누구나 호출 가능한 상태
+     * 2. 다른 사용자의 여행 ID로 AI 요청 가능 (권한 검증 없음)
+     * 3. web.ignoring()은 Spring Security 필터 자체를 건너뛰므로 보안 로그도 남지 않음
      *
      * 최종 목표:
      * - web.ignoring() 메서드 전체 제거
-     * - /api/auth/** 만 permitAll()로 설정(반영 완료)
+     * - /api/auth/** 만 permitAll()로 설정
      * - /api/test/** 제거 또는 dev 프로필에서만 활성화
-     * - AI 엔드포인트는 인증 필수로 변경(반영 완료) + 여행 소유권 검증 추가
+     * - AI 엔드포인트는 인증 필수로 변경 + 여행 소유권 검증 추가
      * - filterChain의 authorizeHttpRequests에서 permitAll()로 관리 (필터는 실행되도록)
      *
      * 운영 배포 전 필수 작업:
      * ✅ JWT 인증 완전 구현 및 테스트
+     * ✅ AI 엔드포인트에 PreAuthorize 또는 커스텀 인터셉터 추가
      * ✅ 이 메서드 제거 또는 /api/auth/** 만 남기기
      */
     @Bean
@@ -106,7 +113,12 @@ public class SecurityConfig {
         return (web) -> web.ignoring()
             .requestMatchers(
                 "/api/auth/**",           // 인증 관련 엔드포인트
-                "/api/test/**"           // 테스트 엔드포인트 (임시)
+                "/api/test/**",           // 테스트 엔드포인트 (임시)
+                "/api/trips/*/ai/**",     // AI 엔드포인트 (임시 - 인증 우회 중)
+                "/api/trips/*/wishlist/**", // 위시리스트 엔드포인트 (임시)
+                "/api/places/**",         // 테스트용 임시 우회
+                "/api/trips/*/schedules/**", // 테스트용 임시 우회
+                "/api/trips/**"           // 테스트용 임시 우회
             );
     }
 
@@ -151,6 +163,17 @@ public class SecurityConfig {
                         "/api/test/**",
                         "/actuator/**"
                 ).permitAll()
+
+                // AI 및 위시리스트 엔드포인트 (임시 우회)
+                .requestMatchers("/api/trips/*/ai/**").permitAll()
+                .requestMatchers("/api/trips/*/wishlist/**").permitAll()
+
+                // 테스트용 임시 우회 (TODO: 테스트 후 제거)
+                .requestMatchers("/api/places/**").permitAll()
+                .requestMatchers("/api/trips/*/schedules/**").permitAll()
+                .requestMatchers("/api/trips/**").permitAll()
+
+                // 나머지 API는 인증 필요
                 .requestMatchers("/api/**").authenticated()
 
                 // 나머지는 일단 막기 (필요 시 permitAll로 변경)
