@@ -794,7 +794,7 @@ public class AIService {
                 wishlistInfo.append(String.format(" 외 %d곳", filterResult.getFilteredOutItems().size() - 5));
             }
             wishlistInfo.append("\n");
-            wishlistInfo.append("- ⚠️ 이 장소들은 요청 지역에서 100km 이상 떨어져 있어 제외되었습니다\n");
+            wishlistInfo.append("- ⚠️ 이 장소들은 요청 지역에서 50km 이상 떨어져 있어 제외되었습니다\n");
             wishlistInfo.append("- 💡 응답 시 사용자에게 제외된 장소가 있음을 간단히 안내하세요\n\n");
         }
 
@@ -1205,9 +1205,9 @@ public class AIService {
             return new LocationFilterResult(wishlistItems, null, Collections.emptyList());
         }
 
-        // 100km 반경 내의 위시리스트만 필터링
+        // 50km 반경 내의 위시리스트만 필터링
         final KoreanCities.Coordinate finalCenter = center;
-        final double RADIUS_KM = 100.0;
+        final double RADIUS_KM = 50.0;
 
         List<WishlistItem> filteredItems = new ArrayList<>();
         List<WishlistItem> filteredOutItems = new ArrayList<>();
