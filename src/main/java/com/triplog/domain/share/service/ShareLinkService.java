@@ -37,18 +37,20 @@ public class ShareLinkService {
     @Value("${frontend.server.local}")
     private String localFrontendBaseUrl;
 
-    // 현재 활성 프로필 (없으면 local 로 간주)
+    // 현재 활성 프로필 (없으면 prod 로 간주)
     @Value("${spring.profiles.active:local}")
     private String activeProfile;
 
     /**
      * 현재 실행 환경에 맞는 프론트엔드 base URL 선택
+     * - 기본(default)은 prod
+     * - spring.profiles.active = "local" 일 때만 로컬 URL 사용
      */
     private String getFrontendBaseUrl() {
-        if (activeProfile.contains("prod")) {
-            return prodFrontendBaseUrl;
+        if ("local".equalsIgnoreCase(activeProfile)) {
+            return localFrontendBaseUrl;
         }
-        return localFrontendBaseUrl; // 기본은 로컬
+        return prodFrontendBaseUrl;
     }
 
     /**
