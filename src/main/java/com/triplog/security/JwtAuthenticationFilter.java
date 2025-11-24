@@ -22,31 +22,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JweProvider jweProvider;
 
-    /**
-     * 필터를 완전히 우회할 엔드포인트 지정
-     * Spring Security 6 권장 방식: shouldNotFilter() 오버라이드
-     */
-    @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
-        return isPublic(request);
-    }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain)
             throws ServletException, IOException {
 
-        // [주석처리] 기존 방식: doFilterInternal 내부에서 isPublic 체크
-        // shouldNotFilter()로 이동하여 필터 자체를 우회하도록 변경
-        // if (isPublic(request)) {
-        //     filterChain.doFilter(request, response);
-        //     return;
-        // }
-
         String token = extractToken(request);
 
-        // 토큰이 없으면 익명으로 진행 (보호 경로는 최종 단계에서 401/403)
+        // 토큰이 없으면 익명으로 진행 (permitAll 엔드포인트는 그대로 통과, 인증 필요한 곳은 나중에 401/403)
         if (token == null || token.isBlank()) {
             filterChain.doFilter(request, response);
             return;
@@ -64,32 +48,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(auth);
 
         } catch (Exception e) {
-            // 여기서 401 응답을 직접 보내지 않음(공개/에러 응답이 401로 뭉개지는 것 방지)
+            // 토큰 파싱/검증 실패 시 인증 정보만 제거하고, 나머지 처리는 SecurityConfig의 예외 핸들러에 위임
             SecurityContextHolder.clearContext();
         }
-
         filterChain.doFilter(request, response);
-    }
-
-    // 공개 엔드포인트 우회 로직
-    private boolean isPublic(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String method = request.getMethod();
-
-        if ("OPTIONS".equalsIgnoreCase(method)) return true;      // CORS Preflight
-
-        if (uri.startsWith("/v3/api-docs/")) return true;
-        if (uri.equals("/swagger-ui.html")) return true;
-        if (uri.startsWith("/swagger-ui/")) return true;
-        if (uri.startsWith("/swagger-resources/")) return true;
-        if (uri.startsWith("/webjars/")) return true;
-
-        if (uri.startsWith("/api/auth/")) return true;            // 로그인/회원가입/로그아웃
-        if (uri.startsWith("/api/test/")) return true;            // 테스트 엔드포인트 (임시)
-        if (uri.startsWith("/public/")) return true;              // 공유 링크
-        if (uri.equals("/error")) return true;                    // 기본 에러 핸들러
-
-        return false;
     }
 
     private String extractToken(HttpServletRequest request) {
