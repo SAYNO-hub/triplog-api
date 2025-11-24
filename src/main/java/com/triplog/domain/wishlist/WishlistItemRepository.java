@@ -13,7 +13,26 @@ public interface WishlistItemRepository extends JpaRepository<WishlistItem, Long
 
     List<WishlistItem> findByTripAndIsScheduled(Trip trip, Boolean isScheduled);
 
-    List<WishlistItem> findByTripAndIsSelectedForToday(Trip trip, Boolean isSelectedForToday);
+    /**
+     * 특정 상태의 위시리스트 조회
+     */
+    List<WishlistItem> findByTripAndStatus(Trip trip, WishlistItem.Status status);
+
+    /**
+     * 특정 상태의 위시리스트 조회 (생성일 역순)
+     */
+    List<WishlistItem> findByTripAndStatusOrderByCreatedAtDesc(Trip trip, WishlistItem.Status status);
+
+    /**
+     * 여러 상태의 위시리스트 조회
+     * 예: TODAY_SCHEDULE과 BOOKMARKED 상태 모두 조회
+     */
+    List<WishlistItem> findByTripAndStatusIn(Trip trip, List<WishlistItem.Status> statuses);
+
+    /**
+     * 특정 상태의 위시리스트 개수
+     */
+    Long countByTripAndStatus(Trip trip, WishlistItem.Status status);
 
     Optional<WishlistItem> findByTripAndPlace(Trip trip, Place place);
 
