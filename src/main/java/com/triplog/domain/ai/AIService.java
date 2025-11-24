@@ -12,6 +12,9 @@ import com.triplog.domain.wishlist.WishlistItemRepository;
 import com.triplog.dto.RecommendedPlaceDto;
 import com.triplog.external.KakaoLocalClient;
 import com.triplog.external.OpenAIClient;
+import com.triplog.util.GeoUtils;
+import com.triplog.util.KoreanCities;
+import com.triplog.util.LocationExtractor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,7 +33,6 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class AIService {
 
     private final AIConversationRepository conversationRepository;
@@ -42,6 +44,7 @@ public class AIService {
     private final OpenAIClient openAIClient;
     private final KakaoLocalClient kakaoLocalClient;
     private final ObjectMapper objectMapper;
+    private final LocationExtractor locationExtractor;
 
     /**
      * AI 대화 시작
@@ -59,11 +62,11 @@ public class AIService {
             wishlistItems = wishlistItemRepository.findByTripAndIsSelectedForToday(trip, true);
         }
 
-        // 위시리스트가 부족하면 자동 추천 (최소 5개 권장)
-        final int MIN_WISHLIST_ITEMS = 5;
+        // 위시리스트가 부족하면 자동 추천 (최소 6개 권장 - 국내 당일치기 평균 4-6곳 기준)
+        final int MIN_WISHLIST_ITEMS = 6;
         if (wishlistItems.size() < MIN_WISHLIST_ITEMS) {
-            log.info("위시리스트 항목이 {}개로 부족하여 자동 추천 시작: tripId={}, destination={}",
-                wishlistItems.size(), tripId, trip.getDestination());
+            log.info("위시리스트 항목이 {}개로 부족하여 자동 추천 시작 (최소 {}개): tripId={}, destination={}",
+                wishlistItems.size(), MIN_WISHLIST_ITEMS, tripId, trip.getDestination());
 
             List<WishlistItem> autoRecommended = autoRecommendPlaces(trip, MIN_WISHLIST_ITEMS - wishlistItems.size());
             wishlistItems = new ArrayList<>(wishlistItems);
@@ -99,26 +102,40 @@ public class AIService {
 
     /**
      * 사용자 메시지 처리 및 AI 응답 생성 (스트리밍)
+     *
+     * ⚠️ 트랜잭션 전략:
+     * - 사용자 메시지 저장: 별도 트랜잭션 (즉시 커밋)
+     * - OpenAI 스트리밍: 트랜잭션 없이 실행 (DB 커넥션 점유 방지)
+     * - AI 메시지 저장: 별도 트랜잭션 (즉시 커밋)
      */
-    @Transactional
     public void processUserMessage(Long conversationId, String userMessage,
                                    Consumer<Map<String, Object>> onEvent) {
 
         AIConversation conversation = getConversationById(conversationId);
         Trip trip = conversation.getTrip();
 
-        // 사용자 메시지 저장
+        // 사용자 메시지 저장 (별도 트랜잭션)
         saveUserMessage(conversation, userMessage);
 
         // 대화 히스토리 조회
         List<AIMessage> history = getMessages(conversationId);
 
-        // OpenAI 메시지 형식으로 변환
-        List<Map<String, String>> messages = buildMessagesFromHistory(trip, conversation.getContext(), history);
+        // 위시리스트 조회 (대화 컨텍스트에서)
+        List<WishlistItem> wishlistItems = getWishlistItemsFromContext(conversation);
+
+        // 지역 기반 필터링 적용
+        LocationFilterResult filterResult = filterByLocation(wishlistItems, userMessage, trip);
+        List<WishlistItem> filteredWishlistItems = filterResult.getFilteredItems();
+
+        // OpenAI 메시지 형식으로 변환 (필터링된 위시리스트 사용)
+        List<Map<String, String>> messages = buildMessagesFromHistory(trip, conversation.getContext(), history, filteredWishlistItems, filterResult);
 
         // AI 응답 저장용 버퍼
         StringBuilder responseBuffer = new StringBuilder();
         StringBuilder jsonBuffer = new StringBuilder();
+
+        // SSE 실시간 스트리밍용 변수
+        final int[] lastSentLength = {0};  // 마지막으로 전송한 텍스트 길이
 
         // OpenAI 스트리밍 호출
         openAIClient.streamChatCompletion(
@@ -130,18 +147,29 @@ public class AIService {
                     if (content != null && !content.isEmpty()) {
                         responseBuffer.append(content);
 
-                        // CHAT 이벤트 전송 (텍스트 스트리밍)
-                        onEvent.accept(Map.of(
-                            "type", "CHAT",
-                            "data", Map.of(
-                                "text", content,
-                                "index", responseBuffer.length()
-                            )
-                        ));
+                        // ✅ SSE 실시간 스트리밍: textResponse 부분만 실시간 전송
+                        String currentText = extractTextResponsePartial(responseBuffer.toString());
+                        if (currentText != null && currentText.length() > lastSentLength[0]) {
+                            // 새로운 부분만 추출
+                            String newText = currentText.substring(lastSentLength[0]);
 
+<<<<<<< Updated upstream
                         // JSON 데이터 추출 시도
                         if (content.contains("{") || content.contains("}")) {
                             jsonBuffer.append(content);
+=======
+                            // CHAT 이벤트 전송 (실시간)
+                            onEvent.accept(Map.of(
+                                "type", "CHAT",
+                                "data", Map.of(
+                                    "text", newText,
+                                    "index", currentText.length()
+                                )
+                            ));
+
+                            lastSentLength[0] = currentText.length();
+                            log.debug("SSE 스트리밍: {}자 전송 (전체 {}자)", newText.length(), currentText.length());
+>>>>>>> Stashed changes
                         }
                     }
                 } catch (Exception e) {
@@ -152,10 +180,24 @@ public class AIService {
                 try {
                     String fullResponse = responseBuffer.toString();
 
+<<<<<<< Updated upstream
                     // JSON 장소 정보 추출
                     Map<String, Object> structuredData = extractStructuredData(jsonBuffer.toString());
 
                     // MARKER 이벤트 전송 (장소 정보가 있으면)
+=======
+                    // JSON 장소 정보 추출 (전체 응답에서 JSON 구조 추출)
+                    Map<String, Object> structuredData = extractStructuredData(fullResponse);
+
+                    // textResponse는 이미 실시간으로 전송했으므로 여기서는 추출만
+                    String textResponse = null;
+                    if (structuredData != null && structuredData.containsKey("textResponse")) {
+                        textResponse = (String) structuredData.get("textResponse");
+                        // ✅ CHAT 이벤트는 이미 실시간으로 전송됨 (중복 제거)
+                    }
+
+                    // SCHEDULE_ITEM 이벤트 전송 (장소 정보가 있으면)
+>>>>>>> Stashed changes
                     if (structuredData != null && structuredData.containsKey("scheduleItems")) {
                         List<Map<String, Object>> scheduleItems =
                             (List<Map<String, Object>>) structuredData.get("scheduleItems");
@@ -179,24 +221,37 @@ public class AIService {
                         }
                     }
 
+<<<<<<< Updated upstream
                     // AI 응답 저장
                     saveAIMessage(conversation, fullResponse, structuredData);
+=======
+                    // AI 응답 저장 (전체 JSON 구조 저장)
+                    AIMessage savedMessage = saveAIMessage(conversation, fullResponse, structuredData);
+>>>>>>> Stashed changes
 
                     // DONE 이벤트 전송 (스트림 종료)
                     onEvent.accept(Map.of(
                         "type", "DONE",
                         "data", Map.of(
                             "message", "응답 완료",
+<<<<<<< Updated upstream
                             "hasStructuredData", structuredData != null
+=======
+                            "messageId", savedMessage.getId(),
+                            "hasStructuredData", structuredData != null && !structuredData.isEmpty()
+>>>>>>> Stashed changes
                         )
                     ));
 
-                    log.info("AI 스트리밍 완료: conversationId={}, length={}", conversationId, fullResponse.length());
+                    log.info("AI 스트리밍 완료: conversationId={}, hasStructuredData={}, textLength={}",
+                        conversationId,
+                        structuredData != null && !structuredData.isEmpty(),
+                        textResponse != null ? textResponse.length() : 0);
                 } catch (Exception e) {
                     log.error("완료 처리 실패", e);
                     onEvent.accept(Map.of(
                         "type", "error",
-                        "data", Map.of("message", "응답 처리 중 오류 발생")
+                        "data", Map.of("message", "응답 처리 중 오류 발생: " + e.getMessage())
                     ));
                 }
             }
@@ -227,19 +282,30 @@ public class AIService {
             throw new IllegalArgumentException("위시리스트 ID 목록이 비어있습니다. aiMessageId 또는 wishlistIds 중 하나는 필수입니다.");
         }
 
-        // wishlistIds를 순서대로 조회
-        List<WishlistItem> wishlistItems = wishlistItemRepository.findAllById(wishlistIds);
+        // wishlistIds를 순서대로 조회 (중복 허용)
+        List<WishlistItem> allWishlistItems = wishlistItemRepository.findAllById(wishlistIds);
 
-        if (wishlistItems.size() != wishlistIds.size()) {
-            throw new IllegalArgumentException("일부 위시리스트 항목을 찾을 수 없습니다");
-        }
-
-        // wishlistIds 순서대로 정렬 (중요: AI가 추천한 순서를 유지)
-        Map<Long, WishlistItem> wishlistMap = wishlistItems.stream()
+        // ID → WishlistItem 매핑 (중복된 ID도 처리 가능)
+        Map<Long, WishlistItem> wishlistMap = allWishlistItems.stream()
             .collect(Collectors.toMap(WishlistItem::getId, item -> item));
 
+        // 모든 wishlistId가 유효한지 검증 (중복 포함)
+        Set<Long> uniqueIds = new HashSet<>(wishlistIds);
+        if (wishlistMap.size() != uniqueIds.size()) {
+            Set<Long> missingIds = new HashSet<>(uniqueIds);
+            missingIds.removeAll(wishlistMap.keySet());
+            throw new IllegalArgumentException("일부 위시리스트 항목을 찾을 수 없습니다. Missing IDs: " + missingIds);
+        }
+
+        // wishlistIds 순서대로 WishlistItem 배열 생성 (중요: AI가 추천한 순서를 유지, 중복 허용)
         List<WishlistItem> orderedWishlistItems = wishlistIds.stream()
-            .map(wishlistMap::get)
+            .map(id -> {
+                WishlistItem item = wishlistMap.get(id);
+                if (item == null) {
+                    throw new IllegalArgumentException("위시리스트 항목을 찾을 수 없습니다: " + id);
+                }
+                return item;
+            })
             .toList();
 
         // Schedule 생성을 위한 데이터 준비
@@ -261,8 +327,18 @@ public class AIService {
         // ScheduleService를 통해 일괄 추가
         scheduleService.batchAddScheduleItems(tripId, scheduleItems);
 
+<<<<<<< Updated upstream
         log.info("AI 일정 적용 완료: conversationId={}, wishlistIds={}, items={}",
             conversationId, wishlistIds, scheduleItems.size());
+=======
+        // 위시리스트 상태 업데이트: Schedule에 추가되었으므로 isScheduled = true, status = ARCHIVED
+        // 중복 제거하여 각 위시리스트는 한 번만 업데이트
+        Set<WishlistItem> uniqueWishlistItems = new HashSet<>(orderedWishlistItems);
+        uniqueWishlistItems.forEach(WishlistItem::markAsScheduled);
+
+        log.info("AI 일정 적용 완료: conversationId={}, wishlistIds={}, scheduleItems={}, uniqueWishlistItems={}, totalVisits={}",
+            conversationId, wishlistIds, scheduleItems.size(), uniqueWishlistItems.size(), orderedWishlistItems.size());
+>>>>>>> Stashed changes
     }
 
     /**
@@ -624,14 +700,22 @@ public class AIService {
      * JSON 배열 추출 (AI 응답에서 순수 JSON만 추출)
      */
     private String extractJsonArray(String text) {
+        if (text == null || text.isEmpty()) {
+            log.debug("extractJsonArray: 빈 텍스트");
+            return text;
+        }
+
         int start = text.indexOf('[');
         int end = text.lastIndexOf(']');
 
         if (start >= 0 && end > start) {
-            return text.substring(start, end + 1);
+            String jsonArray = text.substring(start, end + 1);
+            log.debug("extractJsonArray: JSON 배열 추출 성공 (길이: {})", jsonArray.length());
+            return jsonArray;
         }
 
         // JSON 배열이 없으면 원본 반환
+        log.debug("extractJsonArray: JSON 배열을 찾을 수 없음, 원본 반환");
         return text;
     }
 
@@ -689,48 +773,134 @@ public class AIService {
         return sb.toString();
     }
 
-    private String buildSystemPrompt(Trip trip, Map<String, Object> context) {
+    private String buildSystemPrompt(Trip trip, Map<String, Object> context, List<WishlistItem> wishlistItems,
+                                     LocationFilterResult filterResult) {
+        // 위시리스트 정보 포맷팅
+        StringBuilder wishlistInfo = new StringBuilder();
+
+        // 필터링 정보 추가
+        if (filterResult != null && !filterResult.getFilteredOutItems().isEmpty()) {
+            wishlistInfo.append("\n🔍 **지역 필터링 적용됨:**\n");
+            wishlistInfo.append(String.format("- 탐지된 지역: %s\n", filterResult.getLocation()));
+            wishlistInfo.append(String.format("- 제외된 장소 %d곳: ", filterResult.getFilteredOutItems().size()));
+
+            List<String> filteredOutNames = filterResult.getFilteredOutItems().stream()
+                    .map(item -> item.getPlace().getPlaceName())
+                    .limit(5)
+                    .toList();
+            wishlistInfo.append(String.join(", ", filteredOutNames));
+
+            if (filterResult.getFilteredOutItems().size() > 5) {
+                wishlistInfo.append(String.format(" 외 %d곳", filterResult.getFilteredOutItems().size() - 5));
+            }
+            wishlistInfo.append("\n");
+            wishlistInfo.append("- ⚠️ 이 장소들은 요청 지역에서 100km 이상 떨어져 있어 제외되었습니다\n");
+            wishlistInfo.append("- 💡 응답 시 사용자에게 제외된 장소가 있음을 간단히 안내하세요\n\n");
+        }
+
+        if (wishlistItems != null && !wishlistItems.isEmpty()) {
+            wishlistInfo.append("\n사용 가능한 위시리스트 장소들:\n");
+            for (WishlistItem item : wishlistItems) {
+                Place place = item.getPlace();
+                wishlistInfo.append(String.format(
+                    "- [ID: %d] %s (%s) - %s (위도: %.6f, 경도: %.6f)\n",
+                    item.getId(),
+                    place.getPlaceName(),
+                    place.getCategory(),
+                    place.getAddress(),
+                    place.getLatitude(),
+                    place.getLongitude()
+                ));
+            }
+        } else {
+            wishlistInfo.append("\n⚠️ 위시리스트에 장소가 없습니다.\n");
+        }
+
         return String.format("""
             당신은 여행 일정을 추천하는 AI 어시스턴트입니다.
+
+            ⚠️ **중요: 모든 응답은 반드시 유효한 JSON 객체 형식으로 작성하세요!**
 
             여행 정보:
             - 목적지: %s
             - 여행 날짜: %s (당일치기)
             - 여행 스타일: %s
-
+            %s
             규칙:
+<<<<<<< Updated upstream
             1. 사용자의 위시리스트를 우선 포함
             2. 동선을 고려한 효율적인 경로
             3. 카테고리 균형 (관광지, 맛집, 카페)
             4. 여행 스타일에 맞는 일정 밀도
             5. 당일치기 여행이므로 하루 일정만 작성
             6. 사용자가 장소 추천을 요청하면 실제 존재하는 인기 명소를 추천하고 좌표를 포함하세요
+=======
+            1. **필수: 반드시 위 위시리스트에 있는 장소들만 사용하여 일정을 작성하세요**
+            2. **각 장소의 정확한 wishlistId를 JSON에 포함하세요 (위 목록의 [ID: X] 참고)**
+            3. **각 장소의 좌표는 위 목록의 정확한 위도/경도를 사용하세요**
+>>>>>>> Stashed changes
 
-            응답 형식:
-            1. 친근한 설명
-            2. 시간순 일정 설명
-            3. 마지막에 반드시 JSON 배열 형식으로 상세 일정을 작성
+            📊 **장소 개수 선택 규칙 (중요!):**
+            4. **사용자 메시지를 분석하여 원하는 장소 개수를 파악하세요:**
+               - 사용자가 명시한 경우 (예: "3곳만 추천해줘", "2개 장소만") → 정확히 그 개수만 선택
+               - 아무 말 없는 경우 → 당일치기 여행에 적절한 개수 선택 (보통 **4-6곳**, 저녁 8-9시 종료)
+               - 시간 언급한 경우:
+                 * "반나절만", "오후만" → 2-3곳 (오후 3-4시 종료)
+                 * "빡빡하게", "야간 활동 포함" → 6-7곳 (저녁 10시 종료)
+            5. **일정 종료 시간 기준:**
+               - 표준 일정: 저녁 8-9시 종료 (국내 당일치기 평균)
+               - 여유로운 일정: 오후 5-6시 종료
+               - 빡빡한 일정: 저녁 10시 종료 (야간 활동 포함)
+            6. **모든 위시리스트를 사용할 필요는 없습니다. 동선, 시간, 사용자 요청을 최우선으로 고려하세요**
 
-            JSON 형식 (필수 필드 포함):
-            [
-              {
-                "visitOrder": 1,
-                "wishlistId": 위시리스트ID,
-                "placeName": "경복궁",
-                "lat": 37.5796,
-                "lng": 126.977,
-                "arrivalTime": "09:00",
-                "durationMinutes": 120,
-                "aiComment": "조선 왕궁의 역사를 느낄 수 있는 곳"
-              }
-            ]
+            🎯 **지역 필터링 규칙:**
+            7. **사용자가 특정 지역을 요청한 경우 (예: "제주도 일정 짜줘", "부산 여행"), 반드시 해당 지역의 장소만 사용하세요**
+            8. **위시리스트에 다른 지역의 장소가 섞여있으면:**
+               - 요청한 지역의 장소만 선택하여 일정을 작성
+               - 제외된 다른 지역 장소가 있으면 응답 시작 부분에 명시적으로 알려주세요
+               - 예: "위시리스트에 부산 장소(해운대해수욕장 등)가 있지만, 제주도 여행을 위해 제주도 장소만 사용했습니다."
+            9. **요청한 지역의 장소가 위시리스트에 충분하지 않은 경우:**
+               - "위시리스트에 [지역명] 장소가 부족합니다. [지역명]의 위시리스트를 더 추가하시거나, 다른 지역으로 여행을 계획하시겠어요?"
+            10. **사용자가 지역을 명시하지 않은 경우:**
+               - 위시리스트의 모든 장소를 사용 가능
+               - 단, 지리적으로 멀리 떨어진 장소들이 섞여있으면 동선 비효율을 경고
 
-            중요: JSON에는 반드시 wishlistId, placeName, lat(위도), lng(경도) 필드가 포함되어야 합니다.
-            좌표는 실제 장소의 정확한 좌표를 사용하세요.
+            11. 동선을 고려한 효율적인 경로
+            12. 카테고리 균형 (관광지, 맛집, 카페)
+            13. 여행 스타일에 맞는 일정 밀도
+            14. 당일치기 여행이므로 하루 일정만 작성
+
+            📋 **응답 형식 (반드시 이 JSON 구조를 따르세요!):**
+
+            {
+              "textResponse": "친근한 설명 텍스트 (지역 필터링 안내 + 일정 설명)",
+              "scheduleItems": [
+                {
+                  "visitOrder": 1,
+                  "wishlistId": 7,
+                  "placeName": "DTO Test Place",
+                  "lat": 37.5,
+                  "lng": 127.0,
+                  "arrivalTime": "09:00",
+                  "durationMinutes": 120,
+                  "aiComment": "첫 번째 방문 장소"
+                }
+              ]
+            }
+
+            ⚠️ **필수 사항:**
+            - **전체 응답은 위 JSON 객체 형식이어야 합니다 (textResponse + scheduleItems)**
+            - textResponse: 사용자에게 보여줄 친근한 설명 (마크다운 포함 가능)
+            - scheduleItems: 일정 배열 (빈 배열도 가능하지만 필드는 반드시 포함)
+            - wishlistId는 반드시 정수형이어야 합니다 (문자열 불가)
+            - lat, lng는 반드시 숫자형이어야 합니다
+            - JSON 외 다른 텍스트는 절대 포함하지 마세요
+            - 위시리스트에 없는 장소는 절대 추가하지 마세요
             """,
             trip.getDestination(),
             context.get("travelDate"),
-            context.get("travelStyle")
+            context.get("travelStyle"),
+            wishlistInfo.toString()
         );
     }
 
@@ -738,11 +908,12 @@ public class AIService {
      * 대화 히스토리를 OpenAI 메시지 형식으로 변환
      */
     private List<Map<String, String>> buildMessagesFromHistory(Trip trip, Map<String, Object> context,
-                                                                List<AIMessage> history) {
+                                                                List<AIMessage> history, List<WishlistItem> wishlistItems,
+                                                                LocationFilterResult filterResult) {
         List<Map<String, String>> messages = new ArrayList<>();
 
-        // 시스템 프롬프트
-        String systemPrompt = buildSystemPrompt(trip, context);
+        // 시스템 프롬프트 (위시리스트 정보 + 필터링 정보 포함)
+        String systemPrompt = buildSystemPrompt(trip, context, wishlistItems, filterResult);
         messages.add(Map.of("role", "system", "content", systemPrompt));
 
         // 대화 히스토리 (최근 10개만)
@@ -778,37 +949,138 @@ public class AIService {
 
     /**
      * AI 응답에서 JSON 장소 정보 추출
+     * Structured Outputs 사용 시 전체 응답이 JSON 형식
      */
     private Map<String, Object> extractStructuredData(String text) {
         try {
+<<<<<<< Updated upstream
             // JSON 배열 또는 객체 추출
+            String jsonText = extractJsonArray(text);
+            if (jsonText == null || jsonText.isEmpty()) {
+=======
+            log.info("extractStructuredData 호출 (Structured Outputs) - text length: {}", text.length());
+
+            if (text == null || text.trim().isEmpty()) {
+                log.warn("JSON 추출 실패 - text is null or empty");
+>>>>>>> Stashed changes
+                return null;
+            }
+
+            // Structured Outputs: 전체 응답이 JSON 객체
+            // 형식: {"textResponse": "...", "scheduleItems": [...]}
+            Map<String, Object> parsed = objectMapper.readValue(text.trim(), Map.class);
+
+            // scheduleItems가 있으면 반환
+            if (parsed.containsKey("scheduleItems")) {
+                log.info("Structured Outputs 파싱 성공 - scheduleItems 발견");
+                return parsed;
+            }
+
+            log.warn("scheduleItems 필드가 없음 - Legacy 방식으로 폴백");
+            // scheduleItems가 없으면 Legacy 방식으로 폴백
+            return extractStructuredDataLegacy(text);
+
+        } catch (Exception e) {
+            log.warn("구조화된 데이터 추출 실패: {} - Legacy 방식으로 폴백", e.getMessage());
+            // 실패 시 기존 방식으로 폴백 시도
+            return extractStructuredDataLegacy(text);
+        }
+    }
+
+    /**
+     * JSON에서 textResponse만 부분 추출 (SSE 실시간 스트리밍용)
+     *
+     * @param partialJson 부분적으로 완성된 JSON 문자열
+     * @return textResponse 텍스트 (없으면 null)
+     */
+    private String extractTextResponsePartial(String partialJson) {
+        if (partialJson == null || partialJson.isEmpty()) {
+            return null;
+        }
+
+        try {
+            // "textResponse": " 패턴 찾기
+            String pattern = "\"textResponse\"";
+            int start = partialJson.indexOf(pattern);
+            if (start == -1) {
+                return null;
+            }
+
+            // 따옴표 시작 위치 찾기
+            int quoteStart = partialJson.indexOf("\"", start + pattern.length());
+            if (quoteStart == -1) {
+                return null;
+            }
+
+            // 텍스트 추출 시작
+            StringBuilder text = new StringBuilder();
+            boolean escaped = false;
+            int i = quoteStart + 1;
+
+            while (i < partialJson.length()) {
+                char c = partialJson.charAt(i);
+
+                if (escaped) {
+                    // 이스케이프 문자 처리
+                    text.append(c);
+                    escaped = false;
+                } else if (c == '\\') {
+                    // 이스케이프 시작
+                    text.append(c);
+                    escaped = true;
+                } else if (c == '"') {
+                    // textResponse 끝
+                    break;
+                } else {
+                    text.append(c);
+                }
+
+                i++;
+            }
+
+            String result = text.toString();
+            // JSON 이스케이프 디코딩 (간단한 처리)
+            result = result.replace("\\n", "\n")
+                           .replace("\\t", "\t")
+                           .replace("\\\"", "\"")
+                           .replace("\\\\", "\\");
+
+            return result.isEmpty() ? null : result;
+
+        } catch (Exception e) {
+            log.debug("부분 textResponse 추출 실패 (정상일 수 있음): {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 기존 방식으로 JSON 추출 (폴백용)
+     */
+    private Map<String, Object> extractStructuredDataLegacy(String text) {
+        try {
             String jsonText = extractJsonArray(text);
             if (jsonText == null || jsonText.isEmpty()) {
                 return null;
             }
 
-            // JSON 파싱 시도
             Object parsed = objectMapper.readValue(jsonText, Object.class);
 
-            // List인 경우 (일정 배열)
             if (parsed instanceof List) {
-                List<Map<String, Object>> scheduleItems = (List<Map<String, Object>>) parsed;
-                return Map.of("scheduleItems", scheduleItems);
+                return Map.of("scheduleItems", (List<Map<String, Object>>) parsed);
             }
 
-            // Map인 경우 (단일 객체)
             if (parsed instanceof Map) {
                 return (Map<String, Object>) parsed;
             }
 
             return null;
         } catch (Exception e) {
-            log.debug("구조화된 데이터 추출 실패: {}", e.getMessage());
+            log.debug("기존 방식 JSON 파싱 실패: {}", e.getMessage());
             return null;
         }
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveUserMessage(AIConversation conversation, String content) {
         AIMessage message = AIMessage.builder()
             .conversation(conversation)
@@ -819,9 +1091,15 @@ public class AIService {
         messageRepository.save(message);
     }
 
+<<<<<<< Updated upstream
     @Transactional
     public void saveAIMessage(AIConversation conversation, String content,
                              Map<String, Object> structuredData) {
+=======
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public AIMessage saveAIMessage(AIConversation conversation, String content,
+                                   Map<String, Object> structuredData) {
+>>>>>>> Stashed changes
         AIMessage message = AIMessage.builder()
             .conversation(conversation)
             .role(AIMessage.Role.AI)
@@ -844,10 +1122,174 @@ public class AIService {
     }
 
     /**
+     * 대화 컨텍스트에서 위시리스트 항목 조회
+     */
+    private List<WishlistItem> getWishlistItemsFromContext(AIConversation conversation) {
+        Map<String, Object> context = conversation.getContext();
+        Trip trip = conversation.getTrip();
+
+        // 컨텍스트에서 선택된 위시리스트 ID 가져오기
+        List<Long> selectedIds = (List<Long>) context.get("selectedWishlistItemIds");
+
+        if (selectedIds != null && !selectedIds.isEmpty()) {
+            // 특정 ID로 조회
+            return wishlistItemRepository.findAllById(selectedIds);
+        } else {
+            // TODAY_SCHEDULE 상태인 항목 조회
+            return wishlistItemRepository.findByTripAndStatus(trip, WishlistItem.Status.TODAY_SCHEDULE);
+        }
+    }
+
+    /**
      * 대화 메시지 목록 조회
      */
     public List<AIMessage> getMessages(Long conversationId) {
         AIConversation conversation = getConversationById(conversationId);
         return messageRepository.findByConversationOrderByCreatedAtAsc(conversation);
+    }
+
+    /**
+     * 지역 기반 위시리스트 필터링
+     * 1차: 사용자 메시지에서 지역 추출
+     * 2차: Trip destination 사용
+     * 3차: 위시리스트 클러스터링
+     *
+     * @param wishlistItems 필터링할 위시리스트
+     * @param userMessage 사용자 메시지
+     * @param trip 여행 정보
+     * @return 필터링된 위시리스트 정보 (filteredItems, location, filteredOutItems)
+     */
+    public LocationFilterResult filterByLocation(
+            List<WishlistItem> wishlistItems,
+            String userMessage,
+            Trip trip
+    ) {
+        // 위시리스트가 없으면 필터링 불필요
+        if (wishlistItems == null || wishlistItems.isEmpty()) {
+            return new LocationFilterResult(wishlistItems, null, Collections.emptyList());
+        }
+
+        String location = null;
+        KoreanCities.Coordinate center = null;
+
+        // 1차: 사용자 메시지에서 지역 추출
+        if (userMessage != null && !userMessage.isEmpty()) {
+            location = locationExtractor.extract(userMessage);
+            if (location != null) {
+                center = KoreanCities.getCoordinate(location);
+                log.info("사용자 메시지에서 지역 추출: message=\"{}\", location={}", userMessage, location);
+            }
+        }
+
+        // 2차: Trip destination 사용 (백업)
+        if (center == null && trip.getDestination() != null && !trip.getDestination().isEmpty()) {
+            location = trip.getDestination();
+            center = KoreanCities.getCoordinate(location);
+            if (center != null) {
+                log.info("Trip destination 사용: location={}", location);
+            }
+        }
+
+        // 3차: 위시리스트 클러스터링 (최후 수단)
+        if (center == null) {
+            center = findDominantCluster(wishlistItems);
+            if (center != null) {
+                location = "클러스터 중심";
+                log.info("위시리스트 클러스터링 사용: lat={}, lng={}", center.getLatitude(), center.getLongitude());
+            }
+        }
+
+        // 지역 정보를 찾지 못했으면 필터링하지 않음
+        if (center == null) {
+            log.warn("지역 정보를 찾을 수 없어 필터링을 건너뜁니다");
+            return new LocationFilterResult(wishlistItems, null, Collections.emptyList());
+        }
+
+        // 100km 반경 내의 위시리스트만 필터링
+        final KoreanCities.Coordinate finalCenter = center;
+        final double RADIUS_KM = 100.0;
+
+        List<WishlistItem> filteredItems = new ArrayList<>();
+        List<WishlistItem> filteredOutItems = new ArrayList<>();
+
+        for (WishlistItem item : wishlistItems) {
+            Place place = item.getPlace();
+            double distance = GeoUtils.calculateDistance(
+                    finalCenter.getLatitude(), finalCenter.getLongitude(),
+                    place.getLatitude(), place.getLongitude()
+            );
+
+            if (distance <= RADIUS_KM) {
+                filteredItems.add(item);
+            } else {
+                filteredOutItems.add(item);
+                log.info("위시리스트 필터링: {} ({}) - 거리 {:.1f}km > {}km",
+                        place.getPlaceName(), place.getAddress(), distance, RADIUS_KM);
+            }
+        }
+
+        log.info("지역 필터링 완료: location={}, 원본={}개, 필터링됨={}개, 제외됨={}개",
+                location, wishlistItems.size(), filteredItems.size(), filteredOutItems.size());
+
+        return new LocationFilterResult(filteredItems, location, filteredOutItems);
+    }
+
+    /**
+     * 위시리스트의 가장 밀집된 지역 찾기 (클러스터링)
+     */
+    private KoreanCities.Coordinate findDominantCluster(List<WishlistItem> wishlistItems) {
+        if (wishlistItems.isEmpty()) {
+            return null;
+        }
+
+        // 간단한 평균 좌표 계산 (중심점)
+        BigDecimal avgLat = BigDecimal.ZERO;
+        BigDecimal avgLng = BigDecimal.ZERO;
+        int count = 0;
+
+        for (WishlistItem item : wishlistItems) {
+            Place place = item.getPlace();
+            if (place.getLatitude() != null && place.getLongitude() != null) {
+                avgLat = avgLat.add(place.getLatitude());
+                avgLng = avgLng.add(place.getLongitude());
+                count++;
+            }
+        }
+
+        if (count == 0) {
+            return null;
+        }
+
+        avgLat = avgLat.divide(new BigDecimal(count), BigDecimal.ROUND_HALF_UP);
+        avgLng = avgLng.divide(new BigDecimal(count), BigDecimal.ROUND_HALF_UP);
+
+        return new KoreanCities.Coordinate(avgLat, avgLng);
+    }
+
+    /**
+     * 지역 필터링 결과
+     */
+    public static class LocationFilterResult {
+        private final List<WishlistItem> filteredItems;
+        private final String location;
+        private final List<WishlistItem> filteredOutItems;
+
+        public LocationFilterResult(List<WishlistItem> filteredItems, String location, List<WishlistItem> filteredOutItems) {
+            this.filteredItems = filteredItems;
+            this.location = location;
+            this.filteredOutItems = filteredOutItems;
+        }
+
+        public List<WishlistItem> getFilteredItems() {
+            return filteredItems;
+        }
+
+        public String getLocation() {
+            return location;
+        }
+
+        public List<WishlistItem> getFilteredOutItems() {
+            return filteredOutItems;
+        }
     }
 }
