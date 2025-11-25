@@ -53,6 +53,17 @@ public class TripnoteController {
         return ResponseEntity.ok(TripnotePageResponse.from(notes));
     }
 
+    @GetMapping("/shared")
+    @TripnoteApiDocs.GetMySharedTripnotes
+    public ResponseEntity<TripnotePageResponse> getMySharedTripnotes(
+            @RequestHeader("X-User-Id") Long userId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "6") int size
+    ) {
+        Page<TripnoteSummaryDto> notes = tripnoteService.getMySharedTripnotes(userId, page, size);
+        return ResponseEntity.ok(TripnotePageResponse.from(notes));
+    }
+
     @GetMapping("/{noteId}")
     @TripnoteApiDocs.GetTripnoteDetail
     public ResponseEntity<TripnoteDetailResponse> getTripnoteDetail(
@@ -80,7 +91,7 @@ public class TripnoteController {
     @TripnoteApiDocs.GenerateTripnoteContentWithAI
     public ResponseEntity<TripnoteDetailDto> generateTripnoteWithAI(
             @RequestHeader("X-User-Id") Long userId,
-            @RequestParam Long noteId
+            @PathVariable Long noteId
     ) {
         return ResponseEntity.ok(
                 tripnoteService.GenerateTripnoteContentWithAI(userId, noteId)

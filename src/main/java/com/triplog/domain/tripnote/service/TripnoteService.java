@@ -6,6 +6,7 @@ import com.triplog.domain.photo.model.Photo;
 import com.triplog.domain.photo.repository.PhotoRepository;
 import com.triplog.domain.photo.service.PhotoService;
 import com.triplog.domain.schedule.ScheduleItemRepository;
+import com.triplog.domain.share.repository.ShareLinkRepository;
 import com.triplog.domain.trip.Trip;
 import com.triplog.domain.trip.TripRepository;
 import com.triplog.domain.tripnote.model.Tripnote;
@@ -34,6 +35,7 @@ public class TripnoteService {
     private final TripRepository tripRepository;
     private final ScheduleItemRepository scheduleItemRepository;
     private final TripnoteRepository tripnoteRepository;
+    private final ShareLinkRepository shareLinkRepository;
     private final PhotoRepository photoRepository;
     private final PhotoService photoService;
 
@@ -74,25 +76,31 @@ public class TripnoteService {
         Page<Tripnote> notes = tripnoteRepository.findByUserId(userId, pageable);
 
         return notes.map(note -> {
-            List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(note);
+            boolean isShared = shareLinkRepository
+                    .findByTripnoteAndOwnerOrderByCreatedAtDesc(note, note.getUser())
+                    .stream()
+                    .anyMatch(link -> !link.isExpired());
 
-            int photoCount = photos.size();
-
-            List<Photo> sorted = photos.stream()
-                    .sorted(Comparator
-                            .comparing(Photo::isCover).reversed()
-                            .thenComparing(Photo::getCreatedAt))
-                    .toList();
-
-            String coverUrl = sorted.stream()
-                    .map(p -> p.getCoverUrl1200() != null ? p.getCoverUrl1200() : p.getOriginalUrl())
-                    .findFirst()
-                    .orElse(null);
-
-            return TripnoteSummaryDto.from(note, coverUrl, photoCount);
+            return toSummaryDto(note, isShared);
         });
     }
 
+    @Transactional(readOnly = true)
+    public Page<TripnoteSummaryDto> getMySharedTripnotes(Long userId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Tripnote> notes = tripnoteRepository.findSharedByUserId(userId, pageable);
+
+        return notes.map(note -> {
+            boolean isShared = shareLinkRepository
+                    .findByTripnoteAndOwnerOrderByCreatedAtDesc(note, note.getUser())
+                    .stream()
+                    .anyMatch(link -> !link.isExpired());
+
+            return toSummaryDto(note, isShared);
+        });
+    }
+
+    // === 트립노트 상세 조회 ===
     @Transactional(readOnly = true)
     public TripnoteDetailDto getTripnoteDetail(Long userId, Long noteId) {
         Tripnote note = tripnoteRepository.findByUserIdAndId(userId, noteId)
@@ -318,7 +326,7 @@ public class TripnoteService {
     }
 
     // === Mapper ===
-    private TripnoteSummaryDto toSummaryDto(Tripnote note) {
+    private TripnoteSummaryDto toSummaryDto(Tripnote note, Boolean isShared) {
         String preview = note.getContent();
         if (preview != null && preview.length() > 80) {
             preview = preview.substring(0, 80) + "...";
@@ -350,6 +358,7 @@ public class TripnoteService {
                 .coverPhotoUrl(coverUrl)
                 .photoCount(photoCount)
                 .createdAt(note.getCreatedAt())
+                .isShared(isShared)
                 .build();
     }
 

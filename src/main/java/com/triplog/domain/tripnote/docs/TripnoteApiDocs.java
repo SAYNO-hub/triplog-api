@@ -98,6 +98,61 @@ public final class TripnoteApiDocs {
     @Target(METHOD)
     @Retention(RUNTIME)
     @Operation(
+            summary = "공유된 트립노트 목록 조회",
+            description = """
+                사용자가 작성한 트립노트 중 **현재 활성화된 공유 링크가 존재하는 트립노트만**  
+                페이지 단위로 조회합니다.
+                                
+                - content: 공유된 트립노트 카드 리스트
+                - page, size: 페이지네이션
+                - 정렬: createdAt 기준 내림차순(가장 최근에 생성된 트립노트 우선)
+                - 각 카드에는 공유 여부 플래그(shared = true)가 포함됩니다.
+                """,
+            parameters = {
+                    @Parameter(name = "page", description = "페이지 번호 (0부터 시작)", example = "0"),
+                    @Parameter(name = "size", description = "페이지 크기", example = "6"),
+            },
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "조회 성공",
+                            content = @Content(
+                                    mediaType = "application/json",
+                                    examples = @ExampleObject(
+                                            name = "Shared Tripnote List Example",
+                                            value = """
+                                            {
+                                              "content": [
+                                                {
+                                                  "noteId": 7,
+                                                  "travelDate": "2025-11-02",
+                                                  "tripId": 3,
+                                                  "tripTitle": "서울 당일치기 테스트",
+                                                  "contentPreview": "오늘은 서울 도심을 천천히 걸어다니며...",
+                                                  "coverPhotoUrl": "https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/7/uuid-cover.jpg",
+                                                  "photoCount": 5,
+                                                  "createdAt": "2025-11-20T13:46:45.506849",
+                                                  "shared": true
+                                                }
+                                              ],
+                                              "page": 0,
+                                              "size": 6,
+                                              "totalElements": 3,
+                                              "totalPages": 1,
+                                              "hasNext": false
+                                            }
+                                            """
+                                    )
+                            )
+                    )
+            }
+    )
+    public @interface GetMySharedTripnotes {}
+
+    @Documented
+    @Target(METHOD)
+    @Retention(RUNTIME)
+    @Operation(
             summary = "특정 트립노트 상세 조회",
             description = """
                 특정 트립노트의 상세 내용을 조회합니다.

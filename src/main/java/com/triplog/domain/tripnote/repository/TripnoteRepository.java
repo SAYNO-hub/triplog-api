@@ -12,4 +12,6 @@ public interface TripnoteRepository extends JpaRepository<Tripnote, Long> {
     Page<Tripnote> findByUserId(Long userId, Pageable pageable);
 
     Optional<Tripnote> findByUserIdAndId(Long userId, Long id);
+
+    Page<Tripnote> findSharedByUserId(Long userId, Pageable pageable);
 }

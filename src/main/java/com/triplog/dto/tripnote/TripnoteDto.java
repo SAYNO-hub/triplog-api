@@ -20,8 +20,9 @@ public class TripnoteDto {
         private String coverPhotoUrl;
         private int photoCount;
         private LocalDateTime createdAt;
+        private boolean isShared;
 
-        public static TripnoteSummaryDto from(Tripnote note, String coverUrl, int photoCount) {
+        public static TripnoteSummaryDto from(Tripnote note, String coverUrl, int photoCount, boolean isShared) {
             return TripnoteSummaryDto.builder()
                     .noteId(note.getId())
                     .travelDate(note.getTravelDate())
@@ -31,6 +32,7 @@ public class TripnoteDto {
                     .coverPhotoUrl(coverUrl)
                     .photoCount(photoCount)
                     .createdAt(note.getCreatedAt())
+                    .isShared(isShared)
                     .build();
         }
     }
