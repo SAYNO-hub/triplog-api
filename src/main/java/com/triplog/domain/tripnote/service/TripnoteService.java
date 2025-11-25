@@ -76,11 +76,7 @@ public class TripnoteService {
         Page<Tripnote> notes = tripnoteRepository.findByUserId(userId, pageable);
 
         return notes.map(note -> {
-            boolean isShared = shareLinkRepository
-                    .findByTripnoteAndOwnerOrderByCreatedAtDesc(note, note.getUser())
-                    .stream()
-                    .anyMatch(link -> !link.isExpired());
-
+            boolean isShared = shareLinkRepository.existsByTripnoteAndExpiredFalse(note);
             return toSummaryDto(note, isShared);
         });
     }
@@ -90,14 +86,7 @@ public class TripnoteService {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<Tripnote> notes = tripnoteRepository.findSharedByUserId(userId, pageable);
 
-        return notes.map(note -> {
-            boolean isShared = shareLinkRepository
-                    .findByTripnoteAndOwnerOrderByCreatedAtDesc(note, note.getUser())
-                    .stream()
-                    .anyMatch(link -> !link.isExpired());
-
-            return toSummaryDto(note, isShared);
-        });
+        return notes.map(note -> toSummaryDto(note, true));
     }
 
     // === 트립노트 상세 조회 ===
@@ -327,7 +316,7 @@ public class TripnoteService {
     }
 
     // === Mapper ===
-    private TripnoteSummaryDto toSummaryDto(Tripnote note, Boolean isShared) {
+    private TripnoteSummaryDto toSummaryDto(Tripnote note, boolean isShared) {
         String preview = note.getContent();
         if (preview != null && preview.length() > 80) {
             preview = preview.substring(0, 80) + "...";
