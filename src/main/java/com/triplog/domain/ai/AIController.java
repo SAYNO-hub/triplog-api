@@ -114,15 +114,21 @@ public class AIController {
             사용자 메시지를 전송하고 AI 응답을 Server-Sent Events(SSE)로 실시간 스트리밍합니다.
 
             **이벤트 타입:**
-            - `CHAT`: AI의 텍스트 응답 (토큰 단위로 스트리밍)
-            - `MARKER`: 장소 마커 정보 (지도에 표시할 위치 데이터)
+            - `CHAT`: AI의 텍스트 응답 (토큰 단위로 실시간 스트리밍)
+              - data: {"text": "새로운 텍스트", "index": 누적 길이}
+            - `SCHEDULE_ITEMS`: 추천 일정 배열 (응답 완료 시 한 번)
+              - data: {"scheduleItems": [{visitOrder, wishlistId, placeName, lat, lng, arrivalTime, durationMinutes, aiComment}, ...]}
+            - `MARKER`: 장소 마커 정보 (지도에 표시용, 각 장소별)
+              - data: {"wishlistId", "name", "lat", "lng", "order", "description"}
             - `DONE`: 응답 완료 신호
+              - data: {"message": "응답 완료", "messageId": AI 메시지 ID, "hasScheduleItems": true/false}
 
             **사용 예시:**
             1. EventSource로 연결: GET /stream?message=친구와 힐링 여행 추천해줘
             2. CHAT 이벤트로 AI 응답 텍스트를 실시간으로 받음
-            3. MARKER 이벤트로 추천 장소의 위치 정보를 받아 지도에 표시
-            4. DONE 이벤트로 응답 완료 확인
+            3. SCHEDULE_ITEMS 이벤트로 일정 배열을 받아 파싱
+            4. MARKER 이벤트로 추천 장소의 위치 정보를 받아 지도에 표시
+            5. DONE 이벤트로 응답 완료 확인
 
             **타임아웃:** 60초 (응답이 없으면 자동 종료)
             """
@@ -136,16 +142,19 @@ public class AIController {
                 examples = @ExampleObject(
                     value = """
                         event: CHAT
-                        data: {"delta":"좋은 "}
+                        data: {"text":"좋은 ","index":4}
 
                         event: CHAT
-                        data: {"delta":"여행지를 "}
+                        data: {"text":"여행지를 ","index":10}
+
+                        event: SCHEDULE_ITEMS
+                        data: {"scheduleItems":[{"visitOrder":1,"wishlistId":123,"placeName":"성산일출봉","lat":33.4583,"lng":126.9425,"arrivalTime":"09:00","durationMinutes":120,"aiComment":"일출 명소"}]}
 
                         event: MARKER
-                        data: {"wishlistId":123,"name":"성산일출봉","lat":33.4583,"lng":126.9425,"order":1}
+                        data: {"wishlistId":123,"name":"성산일출봉","lat":33.4583,"lng":126.9425,"order":1,"description":"일출 명소"}
 
                         event: DONE
-                        data: {"messageId":456}
+                        data: {"message":"응답 완료","messageId":456,"hasScheduleItems":true}
                         """
                 )
             )
@@ -277,18 +286,35 @@ public class AIController {
         description = """
             AI가 대화를 통해 추천한 일정을 실제 여행 스케줄로 확정합니다.
 
-            - 프론트엔드에서 AI가 추천한 순서대로 wishlistId 배열을 전달합니다
-            - 배열 순서대로 visitOrder가 1부터 자동 설정됩니다
-            - wishlistId에서 placeId를 조회하여 Schedule이 생성됩니다
-            - 확정 후에는 일반 일정 API로 수정/삭제가 가능합니다
+            **두 가지 방식 지원:**
 
-            **요청 예시:**
+            **방식 1: wishlistIds 직접 전달 (기존 방식)**
+            - 프론트엔드에서 AI가 추천한 순서대로 wishlistId 배열을 전달
+            - 배열 순서대로 visitOrder가 1부터 자동 설정됨
+            - 예시:
             ```json
             {
-              "travelDate": "2025-11-20",
-              "wishlistIds": [45, 23, 67, 12]
+              "travelDate": "2025-11-25",
+              "wishlistIds": [8, 9, 10, 11]
             }
             ```
+
+            **방식 2: aiMessageId 전달 (신규, 권장)**
+            - AI 응답 메시지의 ID만 전달하면 서버가 자동으로 일정 추출
+            - SSE stream의 DONE 이벤트에서 받은 messageId 사용
+            - 더 간단하고 안전함 (순서 보장, 에러 방지)
+            - 예시:
+            ```json
+            {
+              "travelDate": "2025-11-25",
+              "aiMessageId": 139
+            }
+            ```
+
+            **공통 사항:**
+            - wishlistId에서 placeId를 조회하여 Schedule이 생성됩니다
+            - 확정 후에는 일반 일정 API로 수정/삭제가 가능합니다
+            - wishlistIds와 aiMessageId 중 하나는 필수입니다 (둘 다 사용 불가)
             """
     )
     @ApiResponses({
