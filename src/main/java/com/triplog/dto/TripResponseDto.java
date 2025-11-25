@@ -27,6 +27,9 @@ public class TripResponseDto {
     @Schema(description = "여행 제목", example = "부산 당일치기")
     private String title;
 
+    @Schema(description = "여행 목적지", example = "부산")
+    private String destination;
+
     @Schema(description = "여행 날짜", example = "2025-12-01")
     private LocalDate travelDate;
 
@@ -39,6 +42,7 @@ public class TripResponseDto {
             .tripId(trip.getId())
             .userId(trip.getUser() != null ? trip.getUser().getId() : null)
             .title(trip.getTitle())
+            .destination(trip.getDestination())
             .travelDate(trip.getTravelDate())
             .createdAt(trip.getCreatedAt())
             .build();

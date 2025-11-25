@@ -145,68 +145,121 @@ public class AIService {
                         responseBuffer.append(content);
 
                         // ✅ SSE 실시간 스트리밍: textResponse 부분만 실시간 전송
-                        String currentText = extractTextResponsePartial(responseBuffer.toString());
+                        String currentText = null;
+                        try {
+                            currentText = extractTextResponsePartial(responseBuffer.toString());
+                        } catch (Exception e) {
+                            // JSON 파싱 실패 시 전체 텍스트를 그대로 사용 (fallback)
+                            log.debug("JSON 파싱 fallback: {}", e.getMessage());
+                            currentText = responseBuffer.toString();
+                        }
+
                         if (currentText != null && currentText.length() > lastSentLength[0]) {
                             // 새로운 부분만 추출
                             String newText = currentText.substring(lastSentLength[0]);
 
                             // CHAT 이벤트 전송 (실시간)
-                            onEvent.accept(Map.of(
-                                "type", "CHAT",
-                                "data", Map.of(
-                                    "text", newText,
-                                    "index", currentText.length()
-                                )
-                            ));
-
-                            lastSentLength[0] = currentText.length();
-                            log.debug("SSE 스트리밍: {}자 전송 (전체 {}자)", newText.length(), currentText.length());
+                            try {
+                                onEvent.accept(Map.of(
+                                    "type", "CHAT",
+                                    "data", Map.of(
+                                        "text", newText,
+                                        "index", currentText.length()
+                                    )
+                                ));
+                                lastSentLength[0] = currentText.length();
+                                log.debug("SSE 스트리밍: {}자 전송 (전체 {}자)", newText.length(), currentText.length());
+                            } catch (Exception e) {
+                                log.error("CHAT 이벤트 전송 실패", e);
+                            }
                         }
                     }
                 } catch (Exception e) {
-                    log.error("청크 처리 실패", e);
+                    log.error("청크 처리 실패 (계속 진행)", e);
+                    // 에러가 발생해도 스트리밍은 계속 진행
                 }
             },
             (status) -> {
                 try {
                     String fullResponse = responseBuffer.toString();
+                    log.info("=== OpenAI 전체 응답 (길이: {}) ===\n{}", fullResponse.length(), fullResponse);
 
                     // JSON 장소 정보 추출 (전체 응답에서 JSON 구조 추출)
-                    Map<String, Object> structuredData = extractStructuredData(fullResponse);
+                    Map<String, Object> structuredData = null;
+                    try {
+                        structuredData = extractStructuredData(fullResponse);
+                        log.info("JSON 파싱 성공: structuredData={}", structuredData != null);
+                    } catch (Exception e) {
+                        log.error("JSON 파싱 실패 - fullResponse:\n{}", fullResponse, e);
+                    }
 
                     // textResponse는 이미 실시간으로 전송했으므로 여기서는 추출만
                     String textResponse = null;
                     if (structuredData != null && structuredData.containsKey("textResponse")) {
                         textResponse = (String) structuredData.get("textResponse");
+                        log.info("textResponse 추출 성공 (길이: {})", textResponse.length());
                         // ✅ CHAT 이벤트는 이미 실시간으로 전송됨 (중복 제거)
+                    } else {
+                        // structuredData가 없으면 fullResponse를 그대로 사용
+                        textResponse = fullResponse;
+                        log.warn("structuredData 없음 - fullResponse를 textResponse로 사용");
                     }
 
-                    // SCHEDULE_ITEM 이벤트 전송 (장소 정보가 있으면)
+                    // ✅ SCHEDULE_ITEMS 이벤트 전송 (일정 배열 전체를 한 번에)
+                    List<Map<String, Object>> scheduleItems = null;
                     if (structuredData != null && structuredData.containsKey("scheduleItems")) {
-                        List<Map<String, Object>> scheduleItems =
-                            (List<Map<String, Object>>) structuredData.get("scheduleItems");
+                        scheduleItems = (List<Map<String, Object>>) structuredData.get("scheduleItems");
+                        log.info("scheduleItems 추출: {}개 항목", scheduleItems != null ? scheduleItems.size() : 0);
 
-                        for (int i = 0; i < scheduleItems.size(); i++) {
-                            Map<String, Object> item = scheduleItems.get(i);
+                        if (scheduleItems != null && !scheduleItems.isEmpty()) {
+                            try {
+                                onEvent.accept(Map.of(
+                                    "type", "SCHEDULE_ITEMS",
+                                    "data", Map.of("scheduleItems", scheduleItems)
+                                ));
+                                log.info("✅ SCHEDULE_ITEMS 이벤트 전송 완료: {}개 항목", scheduleItems.size());
+                            } catch (Exception e) {
+                                log.error("SCHEDULE_ITEMS 이벤트 전송 실패", e);
+                            }
 
-                            // MARKER 이벤트 발송 (지도 마커용)
-                            Map<String, Object> markerData = new HashMap<>();
-                            markerData.put("wishlistId", item.get("wishlistId"));
-                            markerData.put("name", item.getOrDefault("placeName", "알 수 없음"));
-                            markerData.put("lat", item.getOrDefault("lat", 0.0));
-                            markerData.put("lng", item.getOrDefault("lng", 0.0));
-                            markerData.put("order", i + 1);
-                            markerData.put("description", item.getOrDefault("aiComment", ""));
+                            // MARKER 이벤트 발송 (지도 마커용 - 각 장소별)
+                            for (int i = 0; i < scheduleItems.size(); i++) {
+                                try {
+                                    Map<String, Object> item = scheduleItems.get(i);
 
-                            onEvent.accept(Map.of(
-                                "type", "MARKER",
-                                "data", markerData
-                            ));
+                                    Map<String, Object> markerData = new HashMap<>();
+                                    markerData.put("wishlistId", item.get("wishlistId"));
+                                    markerData.put("name", item.getOrDefault("placeName", "알 수 없음"));
+                                    markerData.put("lat", item.getOrDefault("lat", 0.0));
+                                    markerData.put("lng", item.getOrDefault("lng", 0.0));
+                                    markerData.put("order", i + 1);
+                                    markerData.put("description", item.getOrDefault("aiComment", ""));
+
+                                    onEvent.accept(Map.of(
+                                        "type", "MARKER",
+                                        "data", markerData
+                                    ));
+                                    log.debug("MARKER 이벤트 전송: {}", markerData.get("name"));
+                                } catch (Exception e) {
+                                    log.error("MARKER 이벤트 전송 실패 - item index: {}", i, e);
+                                }
+                            }
                         }
+                    } else {
+                        log.warn("⚠️ scheduleItems 없음 - structuredData={}", structuredData);
                     }
 
-                    // AI 응답 저장 (전체 JSON 구조 저장)
-                    AIMessage savedMessage = saveAIMessage(conversation, fullResponse, structuredData);
+                    // ✅ AI 응답 저장 (content = textResponse만, structuredData = scheduleItems)
+                    Map<String, Object> dataToStore = null;
+                    if (scheduleItems != null && !scheduleItems.isEmpty()) {
+                        dataToStore = Map.of("scheduleItems", scheduleItems);
+                    }
+
+                    AIMessage savedMessage = saveAIMessage(
+                        conversation,
+                        textResponse != null ? textResponse : fullResponse,  // textResponse 우선, 없으면 fullResponse
+                        dataToStore
+                    );
 
                     // DONE 이벤트 전송 (스트림 종료)
                     onEvent.accept(Map.of(
@@ -214,20 +267,24 @@ public class AIService {
                         "data", Map.of(
                             "message", "응답 완료",
                             "messageId", savedMessage.getId(),
-                            "hasStructuredData", structuredData != null && !structuredData.isEmpty()
+                            "hasScheduleItems", scheduleItems != null && !scheduleItems.isEmpty()
                         )
                     ));
 
-                    log.info("AI 스트리밍 완료: conversationId={}, hasStructuredData={}, textLength={}",
+                    log.info("✅ AI 스트리밍 완료: conversationId={}, scheduleItemsCount={}, textLength={}",
                         conversationId,
-                        structuredData != null && !structuredData.isEmpty(),
+                        scheduleItems != null ? scheduleItems.size() : 0,
                         textResponse != null ? textResponse.length() : 0);
                 } catch (Exception e) {
-                    log.error("완료 처리 실패", e);
-                    onEvent.accept(Map.of(
-                        "type", "error",
-                        "data", Map.of("message", "응답 처리 중 오류 발생: " + e.getMessage())
-                    ));
+                    log.error("❌ 완료 처리 실패", e);
+                    try {
+                        onEvent.accept(Map.of(
+                            "type", "error",
+                            "data", Map.of("message", "응답 처리 중 오류 발생: " + e.getMessage())
+                        ));
+                    } catch (Exception e2) {
+                        log.error("에러 이벤트 전송도 실패", e2);
+                    }
                 }
             }
         );
@@ -711,15 +768,13 @@ public class AIService {
 
     private String generateInitialMessage(Trip trip, List<WishlistItem> wishlistItems) {
         return String.format(
-            "안녕하세요! %s 여행 일정을 도와드릴게요 😊\n\n" +
+            "안녕하세요! 여행 일정을 도와드릴게요 😊\n\n" +
             "위시리스트에 %d곳이 있으시네요!\n" +
             "%s\n\n" +
             "어떤 스타일의 여행을 원하시나요?\n" +
-            "예: \"%s 당일치기 일정을 정해주세요\"",
-            trip.getDestination(),
+            "예: \"오늘 일정 짜줘\", \"여유로운 힐링 여행으로 계획해줘\"",
             wishlistItems.size(),
-            formatWishlistSummary(wishlistItems),
-            trip.getDestination()
+            formatWishlistSummary(wishlistItems)
         );
     }
 
@@ -797,18 +852,9 @@ public class AIService {
             - 여행 스타일: %s
             %s
             규칙:
-<<<<<<< Updated upstream
-            1. 사용자의 위시리스트를 우선 포함
-            2. 동선을 고려한 효율적인 경로
-            3. 카테고리 균형 (관광지, 맛집, 카페)
-            4. 여행 스타일에 맞는 일정 밀도
-            5. 당일치기 여행이므로 하루 일정만 작성
-            6. 사용자가 장소 추천을 요청하면 실제 존재하는 인기 명소를 추천하고 좌표를 포함하세요
-=======
             1. **필수: 반드시 위 위시리스트에 있는 장소들만 사용하여 일정을 작성하세요**
             2. **각 장소의 정확한 wishlistId를 JSON에 포함하세요 (위 목록의 [ID: X] 참고)**
             3. **각 장소의 좌표는 위 목록의 정확한 위도/경도를 사용하세요**
->>>>>>> Stashed changes
 
             📊 **장소 개수 선택 규칙 (중요!):**
             4. **사용자 메시지를 분석하여 원하는 장소 개수를 파악하세요:**
