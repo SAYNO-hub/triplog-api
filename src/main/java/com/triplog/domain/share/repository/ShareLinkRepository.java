@@ -16,4 +16,6 @@ public interface ShareLinkRepository extends JpaRepository<ShareLink, Long> {
 
     // 트립노트 + 소유자 기준으로 최신순 조회
     List<ShareLink> findByTripnoteAndOwnerOrderByCreatedAtDesc(Tripnote tripnote, User owner);
+
+    void deleteByTripnote(Tripnote tripnote);
 }

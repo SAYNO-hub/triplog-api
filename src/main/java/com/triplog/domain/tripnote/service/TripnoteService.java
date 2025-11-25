@@ -181,8 +181,9 @@ public class TripnoteService {
             throw new IllegalArgumentException("TRIPNOTE_ACCESS_DENIED");
         }
 
-        List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(tripnote);
+        shareLinkRepository.deleteByTripnote(tripnote);
 
+        List<Photo> photos = photoRepository.findByTripnoteOrderByCreatedAtAsc(tripnote);
         photos.forEach(photo -> {
             photoService.deletePhoto(userId, noteId, photo.getId());
         });
