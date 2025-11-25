@@ -45,6 +45,7 @@ public final class TripnoteApiDocs {
                                 
                 - content: 카드 리스트
                 - page, size: 페이지네이션
+                - 정렬: createdAt 기준 내림차순(최신 작성 순)    
                 - coverImageUrl 예시:
                   https://bucket-name.s3.ap-northeast-2.amazonaws.com/tripnote/cover/{noteId}/{uuid}.jpg
                 """,

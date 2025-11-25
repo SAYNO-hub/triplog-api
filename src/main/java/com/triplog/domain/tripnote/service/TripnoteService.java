@@ -70,7 +70,7 @@ public class TripnoteService {
     // === 조회용 ===
     @Transactional(readOnly = true)
     public Page<TripnoteSummaryDto> getMyTripnotes(Long userId, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "travelDate"));
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<Tripnote> notes = tripnoteRepository.findByUserId(userId, pageable);
 
         return notes.map(note -> {
