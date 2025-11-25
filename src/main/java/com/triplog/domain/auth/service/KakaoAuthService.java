@@ -26,14 +26,12 @@ public class KakaoAuthService {
             KakaoLoginRequestDto request,
             HttpServletResponse httpResponse
     ) {
-        // 1) code -> access_token
         KakaoTokenResponseDto tokenResponse =
                 kakaoOAuthClient.getAccessToken(
                         request.getAuthorizationCode(),
                         request.getRedirectUri()
                 );
 
-        // 2) access_token -> kakao user info
         KakaoUserInfoResponseDto userInfo =
                 kakaoOAuthClient.getUserInfo(tokenResponse.getAccessToken());
 
@@ -44,17 +42,28 @@ public class KakaoAuthService {
             throw new IllegalStateException("KAKAO_EMAIL_NOT_PROVIDED");
         }
 
-        // 3) 우리 시스템 User 조회 or 생성
         User user = userRepository
                 .findByEmailAndProvider(email, AuthProvider.KAKAO)
-                .orElseGet(() -> {
-                    User newUser = User.createSocialUser(email, nickname, AuthProvider.KAKAO);
-                    // 소셜 로그인은 일반적으로 이메일 검증을 따로 안 하므로:
-                    newUser.markEmailVerified();
-                    return userRepository.save(newUser);
-                });
+                .orElse(null);
 
-        // 4) 기존 AuthService 로직으로 토큰 + 쿠키 + 응답 DTO 발급
+        if (user == null) {
+            // 같은 이메일의 LOCAL 계정이 있어도, 여기서는 KAKAO 전용 계정을 새로 만든다는 전략
+            user = User.createSocialUser(email, nickname, AuthProvider.KAKAO);
+            user.markEmailVerified();
+            user = userRepository.save(user);
+        } else {
+            // soft delete 체크
+            if (user.isDeleted()) {
+                throw new IllegalStateException("USER_DELETED");
+            }
+
+            // 닉네임 비어 있고 카카오 닉네임 있으면 한 번 채워주기
+            if ((user.getNickname() == null || user.getNickname().isBlank())
+                    && nickname != null && !nickname.isBlank()) {
+                user.updateNickname(nickname);
+            }
+        }
+
         return authService.loginWithUser(user, httpResponse);
     }
 }

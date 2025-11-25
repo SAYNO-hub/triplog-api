@@ -1,5 +1,6 @@
 package com.triplog.domain.email.service;
 
+import com.triplog.domain.auth.model.AuthProvider;
 import com.triplog.domain.email.model.EmailToken;
 import com.triplog.domain.email.repository.EmailTokenRepository;
 import com.triplog.domain.user.model.User;
@@ -31,6 +32,9 @@ public class MagicLinkService {
     private final MailService mailService;
     private final PasswordEncoder passwordEncoder;
 
+    /**
+     * 회원가입 이메일 인증 링크 발송
+     */
     @Transactional
     public void sendSignupVerifyLink(String email, String appBaseUrl) {
         long activeCount = emailTokenRepository
@@ -64,6 +68,9 @@ public class MagicLinkService {
         );
     }
 
+    /**
+     * 회원가입 이메일 인증 토큰 검증 + 유저 이메일 인증 처리
+     */
     @Transactional
     public void verifySignupTokenAndMarkUser(String tokenValue) {
         EmailToken emailToken = emailTokenRepository.findByToken(tokenValue)
@@ -83,6 +90,9 @@ public class MagicLinkService {
         emailToken.markUsed();
     }
 
+    /**
+     * 비밀번호 재설정 링크 발송 (이메일 입력 기반)
+     */
     @Transactional
     public void sendPasswordResetLink(PasswordResetLinkRequestDto request, String appBaseUrl) {
         Optional<User> targetUser = userRepository.findByEmail(request.getEmail());
@@ -123,6 +133,9 @@ public class MagicLinkService {
         );
     }
 
+    /**
+     * 토큰이 사용 가능(미사용 + 미만료)한지 단순 검증
+     */
     @Transactional(readOnly = true)
     public boolean verifyToken(String tokenValue) {
         return emailTokenRepository.findByToken(tokenValue)
@@ -130,6 +143,9 @@ public class MagicLinkService {
                 .isPresent();
     }
 
+    /**
+     * 비밀번호 재설정 완료 처리
+     */
     @Transactional
     public void completePasswordReset(PasswordResetCompleteRequestDto request) {
         EmailToken emailToken = emailTokenRepository.findByToken(request.getToken())
@@ -149,9 +165,12 @@ public class MagicLinkService {
         emailToken.markUsed(); // 1회성 사용 처리
     }
 
+    /**
+     * 이미 로그인된 사용자의 비밀번호 변경용 매직 링크 발송
+     */
     @Transactional
     public void sendPasswordChangeLinkForCurrentUser(String email, String appBaseUrl) {
-        User me = userRepository.findByEmail(email)
+        User me = userRepository.findByEmailAndProvider(email, AuthProvider.LOCAL)
                 .orElseThrow(() -> new IllegalStateException("USER_NOT_FOUND"));
 
         long activeCount = emailTokenRepository.countByEmailAndPurposeAndUsedIsFalse(
@@ -184,6 +203,7 @@ public class MagicLinkService {
         );
     }
 
+    // ===== URL 빌더들 =====
     private String buildEmailVerificationUrl(String appBaseUrl,
                                              String tokenValue,
                                              String redirectPath) {
@@ -202,6 +222,7 @@ public class MagicLinkService {
                 + "&redirect=" + urlEncode(redirectPath);
     }
 
+    // ===== 유틸 =====
     private static String generateTokenValue() {
         return UUID.randomUUID().toString().replace("-", "");
     }

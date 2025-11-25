@@ -1,4 +1,4 @@
-package com.triplog.common;
+package com.triplog.security.jwe;
 
 import com.nimbusds.jose.EncryptionMethod;
 import com.nimbusds.jose.JOSEException;
@@ -25,16 +25,15 @@ public class JweProvider {
         this.secretKey = new SecretKeySpec(secret.getBytes(), "AES");
     }
 
-    // email(=subject), provider만 싣기
-    public String createToken(String email, AuthProvider provider) throws JOSEException {
+    public String createToken(Long userId, String email, AuthProvider provider) throws JOSEException {
         Date now = new Date();
+        long EXP = 60 * 60 * 1000L; // 1시간
 
-        // 1시간
-        long EXP = 60 * 60 * 1000L;
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .subject(email)
+                .subject(String.valueOf(userId))
                 .issueTime(new Date())
                 .expirationTime(new Date(now.getTime() + EXP))
+                .claim("email", email)
                 .claim("provider", provider)
                 .build();
 
