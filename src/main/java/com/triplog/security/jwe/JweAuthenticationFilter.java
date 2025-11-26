@@ -1,7 +1,9 @@
-package com.triplog.security;
+package com.triplog.security.jwe;
 
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.triplog.common.JweProvider;
+import com.triplog.domain.user.model.User;
+import com.triplog.domain.user.repository.UserRepository;
+import com.triplog.security.principal.CustomUserPrincipal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -10,17 +12,16 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
 
 @RequiredArgsConstructor
-public class JwtAuthenticationFilter extends OncePerRequestFilter {
+public class JweAuthenticationFilter extends OncePerRequestFilter {
 
     private final JweProvider jweProvider;
+    private final UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -30,7 +31,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = extractToken(request);
 
-        // 토큰이 없으면 익명으로 진행 (permitAll 엔드포인트는 그대로 통과, 인증 필요한 곳은 나중에 401/403)
         if (token == null || token.isBlank()) {
             filterChain.doFilter(request, response);
             return;
@@ -38,12 +38,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             JWTClaimsSet claims = jweProvider.getClaimsFromToken(token);
-            String email = claims.getSubject();
+            Long userId = Long.parseLong(claims.getSubject());
 
-            // 최소 권한 (ROLE_USER) 부여
-            var authorities = List.of(new SimpleGrantedAuthority("ROLE_USER"));
+            User user = userRepository.findById(userId)
+                    .orElseThrow(() -> new RuntimeException("USER_NOT_FOUND"));
+
+            CustomUserPrincipal principal = CustomUserPrincipal.from(user);
+
             Authentication auth =
-                    new UsernamePasswordAuthenticationToken(email, null, authorities);
+                    new UsernamePasswordAuthenticationToken(
+                            principal,
+                            null,
+                            principal.getAuthorities()
+                    );
 
             SecurityContextHolder.getContext().setAuthentication(auth);
 

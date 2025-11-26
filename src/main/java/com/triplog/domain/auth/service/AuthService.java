@@ -1,12 +1,12 @@
 package com.triplog.domain.auth.service;
 
-import com.triplog.common.JweProvider;
 import com.triplog.common.web.FrontendUrlResolver;
 import com.triplog.domain.auth.model.AuthProvider;
 import com.triplog.domain.email.service.MagicLinkService;
 import com.triplog.domain.user.model.User;
 import com.triplog.domain.user.repository.UserRepository;
 import com.triplog.dto.auth.*;
+import com.triplog.security.jwe.JweProvider;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -92,7 +92,8 @@ public class AuthService {
 
     /** 이메일 + 비밀번호 + 이메일 인증 여부 + 탈퇴 여부까지 공통 검증 */
     private User authenticateUser(LoginRequestDto request) {
-        User user = userRepository.findByEmail(request.getEmail())
+        User user = userRepository
+                .findByEmailAndProvider(request.getEmail(), AuthProvider.LOCAL)
                 .orElseThrow(() -> new IllegalArgumentException("EMAIL_NOT_FOUND"));
 
         if (user.isDeleted()) {
@@ -115,6 +116,7 @@ public class AuthService {
     private String createAccessToken(User user) {
         try {
             return jweProvider.createToken(
+                    user.getId(),
                     user.getEmail(),
                     user.getProvider()
             );

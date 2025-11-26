@@ -7,6 +7,7 @@ import com.triplog.domain.user.docs.UserApiDocs;
 import com.triplog.domain.user.service.UserService;
 import com.triplog.dto.user.MyProfileResponseDto;
 import com.triplog.dto.user.NicknameUpdateRequestDto;
+import com.triplog.security.principal.CustomUserPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -54,7 +55,9 @@ public class UserController  {
             Authentication auth,
             HttpServletRequest httpRequest
     ) {
-        String email = (String) auth.getPrincipal(); // JwtAuthenticationFilter에서 principal을 email로 세팅했음
+        CustomUserPrincipal principal = (CustomUserPrincipal) auth.getPrincipal();
+        String email = principal.getEmail();
+
         String baseUrl = frontendUrlResolver.resolve(httpRequest);
         magicLinkService.sendPasswordChangeLinkForCurrentUser(email, baseUrl);
         return ResponseEntity.accepted().build();
@@ -78,9 +81,8 @@ public class UserController  {
             Authentication authentication,
             HttpServletResponse httpResponse
     ) {
-        String email = (String) authentication.getPrincipal();
-
-        userService.deleteUserByEmail(email);
+        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
+        userService.deleteUser(principal.getId());
         authService.logout(httpResponse); // 쿠키 삭제 (로그아웃 효과)
 
         return ResponseEntity.noContent().build();
@@ -94,9 +96,13 @@ public class UserController  {
      */
     @GetMapping
     @UserApiDocs.GetMyProfile
-    public ResponseEntity<MyProfileResponseDto> getMyProfile(Authentication authentication) {
-        String email = (String) authentication.getPrincipal();
-        MyProfileResponseDto profile = userService.getMyProfile(email);
+    public ResponseEntity<MyProfileResponseDto> getMyProfile(
+            Authentication authentication
+    ) {
+        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
+        Long userId = principal.getId();
+
+        MyProfileResponseDto profile = userService.getMyProfile(userId);
         return ResponseEntity.ok(profile);
     }
 
@@ -112,8 +118,8 @@ public class UserController  {
             Authentication authentication,
             @Valid @RequestBody NicknameUpdateRequestDto request
     ) {
-        String email = (String) authentication.getPrincipal();
-        userService.updateNickname(email, request.getNickname());
-        return ResponseEntity.noContent().build();
+        CustomUserPrincipal principal = (CustomUserPrincipal) authentication.getPrincipal();
+        userService.updateNickname(principal.getId(), request.getNickname());
+        return ResponseEntity.ok().build();
     }
 }

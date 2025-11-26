@@ -1,7 +1,8 @@
-package com.triplog.config;
+package com.triplog.security;
 
-import com.triplog.common.JweProvider;
-import com.triplog.security.JwtAuthenticationFilter;
+import com.triplog.domain.user.repository.UserRepository;
+import com.triplog.security.jwe.JweAuthenticationFilter;
+import com.triplog.security.jwe.JweProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -18,6 +19,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.util.List;
 
@@ -39,6 +41,7 @@ public class SecurityConfig {
     private String prodServerUrl;
 
     private final JweProvider jweProvider;
+    private final UserRepository userRepository;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -52,8 +55,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    public JwtAuthenticationFilter jwtAuthenticationFilter() {
-        return new JwtAuthenticationFilter(jweProvider);
+    public OncePerRequestFilter jweAuthenticationFilter() {
+        return new JweAuthenticationFilter(jweProvider, userRepository);
     }
 
     @Bean
@@ -113,7 +116,7 @@ public class SecurityConfig {
                 })
             )
 
-            .addFilterBefore(jwtAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jweAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
