@@ -18,13 +18,11 @@ public interface TripnoteRepository extends JpaRepository<Tripnote, Long> {
     @Query("""
         select distinct t
         from Tripnote t
+        join ShareLink sl
+          on sl.tripnote = t
+         and sl.owner = t.user
         where t.user.id = :userId
-          and exists (
-            select 1
-            from ShareLink sl
-            where sl.tripnote = t
-              and sl.owner = t.user
-        )
+          and (sl.expiresAt is null or sl.expiresAt > current_timestamp)
     """)
     Page<Tripnote> findSharedByUserId(@Param("userId") Long userId, Pageable pageable);
 }
