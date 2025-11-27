@@ -15,13 +15,16 @@ import com.triplog.external.OpenAIClient;
 import com.triplog.util.GeoUtils;
 import com.triplog.util.KoreanCities;
 import com.triplog.util.LocationExtractor;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Consumer;
@@ -31,6 +34,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AIService {
+
+    @Lazy
+    private final AIService self; // 자기 자신(Spring Proxy)
 
     private final AIConversationRepository conversationRepository;
     private final AIMessageRepository messageRepository;
@@ -49,6 +55,7 @@ public class AIService {
      * - 외부 API 호출(Kakao 자동 추천)은 트랜잭션 밖에서 수행
      * - 실제 DB에 대화/메시지를 저장하는 구간만 @Transactional 로 묶음
      */
+    @Transactional
     public AIConversation startConversation(Long tripId, List<Long> selectedWishlistItemIds) {
         Trip trip = getTripById(tripId);
 
@@ -87,9 +94,8 @@ public class AIService {
     }
 
     /**
-     * 실제 DB에 대화와 초기 AI 메시지를 저장하는 짧은 트랜잭션
+     * 실제 DB에 대화와 초기 AI 메시지를 저장하는 메서드
      */
-    @Transactional
     protected AIConversation createConversationWithInitialMessage(
             Trip trip,
             List<WishlistItem> wishlistItems,
@@ -115,7 +121,7 @@ public class AIService {
 
         // 초기 AI 메시지 생성
         String initialMessage = generateInitialMessage(trip, wishlistItems);
-        saveAIMessage(saved, initialMessage, null);
+        self.saveAIMessage(saved, initialMessage, null);
 
         return saved;
     }
@@ -129,6 +135,7 @@ public class AIService {
      * - 사용자/AI 메시지 저장은 REQUIRES_NEW 메서드에서 별도 트랜잭션으로 짧게 처리
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    @SuppressWarnings("unchecked")
     public void processUserMessage(Long conversationId, String userMessage,
                                    Consumer<Map<String, Object>> onEvent) {
 
@@ -337,7 +344,7 @@ public class AIService {
 
                     AIMessage savedMessage = saveAIMessage(
                         conversation,
-                        textResponse != null ? textResponse : fullResponse,  // textResponse 우선, 없으면 fullResponse
+                        textResponse,
                         dataToStore
                     );
 
@@ -358,7 +365,7 @@ public class AIService {
                     log.info("✅ AI 스트리밍 완료: conversationId={}, scheduleItemsCount={}, textLength={}",
                         conversationId,
                         scheduleItems != null ? scheduleItems.size() : 0,
-                        textResponse != null ? textResponse.length() : 0);
+                        textResponse.length());
                 } catch (Exception e) {
                     log.error("❌ 완료 처리 실패", e);
                     try {
@@ -544,7 +551,7 @@ public class AIService {
 
             if (searchResponse.getDocuments() == null || searchResponse.getDocuments().isEmpty()) {
                 log.warn("Kakao 검색 결과 없음: destination={}, keyword={}", destination, searchKeyword);
-                return new ArrayList<>();;
+                return new ArrayList<>();
             }
 
             return searchResponse.getDocuments();
@@ -1095,7 +1102,7 @@ public class AIService {
         try {
             log.info("extractStructuredData 호출 (Structured Outputs) - text length: {}", text.length());
 
-            if (text == null || text.trim().isEmpty()) {
+            if (text.trim().isEmpty()) {
                 log.warn("JSON 추출 실패 - text is null or empty");
                 return null;
             }
@@ -1398,7 +1405,7 @@ public class AIService {
                 filteredItems.add(item);
             } else {
                 filteredOutItems.add(item);
-                log.info("위시리스트 필터링: {} ({}) - 거리 {:.1f}km > {}km",
+                log.info("위시리스트 필터링: {} ({}) - 거리 {}km > {}km",
                         place.getPlaceName(), place.getAddress(), distance, RADIUS_KM);
             }
         }
@@ -1435,8 +1442,8 @@ public class AIService {
             return null;
         }
 
-        avgLat = avgLat.divide(new BigDecimal(count), BigDecimal.ROUND_HALF_UP);
-        avgLng = avgLng.divide(new BigDecimal(count), BigDecimal.ROUND_HALF_UP);
+        avgLat = avgLat.divide(new BigDecimal(count), RoundingMode.HALF_UP);
+        avgLng = avgLng.divide(new BigDecimal(count), RoundingMode.HALF_UP);
 
         return new KoreanCities.Coordinate(avgLat, avgLng);
     }
@@ -1536,6 +1543,7 @@ public class AIService {
     /**
      * 지역 필터링 결과
      */
+    @Getter
     public static class LocationFilterResult {
         private final List<WishlistItem> filteredItems;
         private final String location;
@@ -1547,16 +1555,5 @@ public class AIService {
             this.filteredOutItems = filteredOutItems;
         }
 
-        public List<WishlistItem> getFilteredItems() {
-            return filteredItems;
-        }
-
-        public String getLocation() {
-            return location;
-        }
-
-        public List<WishlistItem> getFilteredOutItems() {
-            return filteredOutItems;
-        }
     }
 }
