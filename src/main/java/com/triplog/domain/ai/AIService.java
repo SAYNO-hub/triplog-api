@@ -149,9 +149,33 @@ public class AIService {
                         try {
                             currentText = extractTextResponsePartial(responseBuffer.toString());
                         } catch (Exception e) {
-                            // JSON 파싱 실패 시 전체 텍스트를 그대로 사용 (fallback)
-                            log.debug("JSON 파싱 fallback: {}", e.getMessage());
-                            currentText = responseBuffer.toString();
+                            // Structured Outputs 파싱 실패 - Legacy 형식일 수 있음
+                            log.debug("textResponse 필드 없음 - Legacy 형식 체크");
+                        }
+
+                        // Structured Outputs 파싱 실패 시 Legacy 형식 시도
+                        if (currentText == null) {
+                            String buffer = responseBuffer.toString();
+
+                            if (!buffer.trim().startsWith("{")) {
+                                // Legacy 형식: "텍스트...\n{...}" 또는 "텍스트...\n[...]"
+                                log.warn("⚠️ OpenAI가 Structured Outputs 형식을 지키지 않음 - Legacy 형식 추출 시도");
+
+                                // JSON 앞의 텍스트 부분만 추출
+                                String textOnly = extractTextBeforeJson(buffer);
+                                if (textOnly != null) {
+                                    currentText = textOnly;
+                                    log.info("✅ Legacy 형식에서 텍스트 추출 성공 (길이: {})", textOnly.length());
+                                } else {
+                                    // 텍스트 추출 실패 시 전체 사용 (최후의 수단)
+                                    currentText = buffer;
+                                    log.error("❌ 텍스트 추출 실패 - 전체 응답 사용 (JSON 포함 가능)");
+                                }
+                            } else {
+                                // JSON으로 시작하지만 textResponse 필드가 없음 (드문 케이스)
+                                log.warn("⚠️ JSON 형식이지만 textResponse 필드 없음");
+                                currentText = buffer;
+                            }
                         }
 
                         if (currentText != null && currentText.length() > lastSentLength[0]) {
@@ -197,53 +221,60 @@ public class AIService {
                     String textResponse = null;
                     if (structuredData != null && structuredData.containsKey("textResponse")) {
                         textResponse = (String) structuredData.get("textResponse");
-                        log.info("textResponse 추출 성공 (길이: {})", textResponse.length());
+                        log.info("✅ textResponse 추출 성공 (길이: {})", textResponse.length());
                         // ✅ CHAT 이벤트는 이미 실시간으로 전송됨 (중복 제거)
                     } else {
                         // structuredData가 없으면 fullResponse를 그대로 사용
                         textResponse = fullResponse;
-                        log.warn("structuredData 없음 - fullResponse를 textResponse로 사용");
+                        log.error("❌ structuredData 없음 - OpenAI가 JSON 형식을 지키지 않음");
+                        log.error("fullResponse 일부: {}", fullResponse.substring(0, Math.min(200, fullResponse.length())));
                     }
 
-                    // ✅ SCHEDULE_ITEMS 이벤트 전송 (일정 배열 전체를 한 번에)
+                    // ✅ MARKER 이벤트 전송 (각 장소별 - 프론트 호환성)
                     List<Map<String, Object>> scheduleItems = null;
                     if (structuredData != null && structuredData.containsKey("scheduleItems")) {
                         scheduleItems = (List<Map<String, Object>>) structuredData.get("scheduleItems");
                         log.info("scheduleItems 추출: {}개 항목", scheduleItems != null ? scheduleItems.size() : 0);
 
-                        if (scheduleItems != null && !scheduleItems.isEmpty()) {
-                            try {
-                                onEvent.accept(Map.of(
-                                    "type", "SCHEDULE_ITEMS",
-                                    "data", Map.of("scheduleItems", scheduleItems)
-                                ));
-                                log.info("✅ SCHEDULE_ITEMS 이벤트 전송 완료: {}개 항목", scheduleItems.size());
-                            } catch (Exception e) {
-                                log.error("SCHEDULE_ITEMS 이벤트 전송 실패", e);
-                            }
+                        // ⚠️ scheduleItems가 비어있으면 경고
+                        if (scheduleItems == null || scheduleItems.isEmpty()) {
+                            log.warn("⚠️ OpenAI가 scheduleItems를 비우거나 안 보냄 - 일정 생성 실패");
+                        }
 
-                            // MARKER 이벤트 발송 (지도 마커용 - 각 장소별)
+                        // ✅ wishlistId 검증: 존재하지 않는 ID 필터링
+                        if (scheduleItems != null && !scheduleItems.isEmpty()) {
+                            scheduleItems = validateAndFilterScheduleItems(scheduleItems, trip);
+                            log.info("wishlistId 검증 완료: 유효한 항목 {}개", scheduleItems.size());
+                        }
+
+                        if (scheduleItems != null && !scheduleItems.isEmpty()) {
+                            // MARKER 이벤트 발송 (지도 마커용 + 일정 정보 - 각 장소별)
                             for (int i = 0; i < scheduleItems.size(); i++) {
                                 try {
                                     Map<String, Object> item = scheduleItems.get(i);
 
+                                    // ✅ 확장된 MARKER 데이터 (기존 필드 + 일정 정보)
                                     Map<String, Object> markerData = new HashMap<>();
                                     markerData.put("wishlistId", item.get("wishlistId"));
                                     markerData.put("name", item.getOrDefault("placeName", "알 수 없음"));
                                     markerData.put("lat", item.getOrDefault("lat", 0.0));
                                     markerData.put("lng", item.getOrDefault("lng", 0.0));
-                                    markerData.put("order", i + 1);
+                                    markerData.put("order", item.getOrDefault("visitOrder", i + 1));
+                                    markerData.put("arrivalTime", item.get("arrivalTime"));  // 도착 시간
+                                    markerData.put("durationMinutes", item.get("durationMinutes"));  // 체류 시간
                                     markerData.put("description", item.getOrDefault("aiComment", ""));
 
                                     onEvent.accept(Map.of(
                                         "type", "MARKER",
                                         "data", markerData
                                     ));
-                                    log.debug("MARKER 이벤트 전송: {}", markerData.get("name"));
+                                    log.debug("✅ MARKER 이벤트 전송: {} (order={}, arrivalTime={})",
+                                        markerData.get("name"), markerData.get("order"), markerData.get("arrivalTime"));
                                 } catch (Exception e) {
                                     log.error("MARKER 이벤트 전송 실패 - item index: {}", i, e);
                                 }
                             }
+                            log.info("✅ MARKER 이벤트 전송 완료: {}개 항목", scheduleItems.size());
                         }
                     } else {
                         log.warn("⚠️ scheduleItems 없음 - structuredData={}", structuredData);
@@ -261,15 +292,19 @@ public class AIService {
                         dataToStore
                     );
 
-                    // DONE 이벤트 전송 (스트림 종료)
-                    onEvent.accept(Map.of(
-                        "type", "DONE",
-                        "data", Map.of(
-                            "message", "응답 완료",
-                            "messageId", savedMessage.getId(),
-                            "hasScheduleItems", scheduleItems != null && !scheduleItems.isEmpty()
-                        )
-                    ));
+                    // DONE 이벤트 전송 (스트림 종료 + 전체 일정 데이터)
+                    Map<String, Object> doneData = new HashMap<>();
+                    doneData.put("message", "응답 완료");
+                    doneData.put("messageId", savedMessage.getId());
+                    doneData.put("hasScheduleItems", scheduleItems != null && !scheduleItems.isEmpty());
+
+                    // ✅ 프론트엔드 호환성: DONE 이벤트에 scheduleItems 포함
+                    if (scheduleItems != null && !scheduleItems.isEmpty()) {
+                        doneData.put("scheduleItems", scheduleItems);
+                        log.info("✅ DONE 이벤트에 scheduleItems 포함 (호환성 모드)");
+                    }
+
+                    onEvent.accept(Map.of("type", "DONE", "data", doneData));
 
                     log.info("✅ AI 스트리밍 완료: conversationId={}, scheduleItemsCount={}, textLength={}",
                         conversationId,
@@ -321,24 +356,25 @@ public class AIService {
         Map<Long, WishlistItem> wishlistMap = allWishlistItems.stream()
             .collect(Collectors.toMap(WishlistItem::getId, item -> item));
 
-        // 모든 wishlistId가 유효한지 검증 (중복 포함)
+        // 누락된 ID 확인 (경고만 출력, 예외 던지지 않음)
         Set<Long> uniqueIds = new HashSet<>(wishlistIds);
         if (wishlistMap.size() != uniqueIds.size()) {
             Set<Long> missingIds = new HashSet<>(uniqueIds);
             missingIds.removeAll(wishlistMap.keySet());
-            throw new IllegalArgumentException("일부 위시리스트 항목을 찾을 수 없습니다. Missing IDs: " + missingIds);
+            log.warn("⚠️ 일부 위시리스트 항목을 찾을 수 없어 건너뜁니다. Missing IDs: {} (존재하는 항목: {}개)",
+                    missingIds, wishlistMap.size());
         }
 
-        // wishlistIds 순서대로 WishlistItem 배열 생성 (중요: AI가 추천한 순서를 유지, 중복 허용)
+        // wishlistIds 순서대로 WishlistItem 배열 생성 (존재하지 않는 ID는 건너뜀)
         List<WishlistItem> orderedWishlistItems = wishlistIds.stream()
-            .map(id -> {
-                WishlistItem item = wishlistMap.get(id);
-                if (item == null) {
-                    throw new IllegalArgumentException("위시리스트 항목을 찾을 수 없습니다: " + id);
-                }
-                return item;
-            })
+            .map(wishlistMap::get)
+            .filter(Objects::nonNull)
             .toList();
+
+        // 유효한 위시리스트 항목이 하나도 없으면 에러
+        if (orderedWishlistItems.isEmpty()) {
+            throw new IllegalArgumentException("유효한 위시리스트 항목이 없습니다. 모든 ID가 존재하지 않습니다.");
+        }
 
         // Schedule 생성을 위한 데이터 준비
         List<Map<String, Object>> scheduleItems = new ArrayList<>();
@@ -423,8 +459,10 @@ public class AIService {
     @Transactional
     public List<WishlistItem> autoRecommendPlaces(Trip trip, int count) {
         String destination = trip.getDestination();
+
+        // destination 없으면 자동 추천 불가
         if (destination == null || destination.trim().isEmpty()) {
-            log.warn("여행 목적지가 없어 자동 추천을 건너뜁니다: tripId={}", trip.getId());
+            log.warn("destination 없음 - 자동 추천 불가: tripId={}", trip.getId());
             return new ArrayList<>();
         }
 
@@ -844,7 +882,10 @@ public class AIService {
         return String.format("""
             당신은 여행 일정을 추천하는 AI 어시스턴트입니다.
 
-            ⚠️ **중요: 모든 응답은 반드시 유효한 JSON 객체 형식으로 작성하세요!**
+            ⚠️ **절대 규칙: 응답은 오직 순수한 JSON 객체만 출력하세요!**
+            - JSON 앞뒤로 어떠한 텍스트도 포함하지 마세요
+            - 마크다운, 설명, 주석 등 JSON 외 모든 텍스트 금지
+            - 첫 글자는 { 로 시작, 마지막 글자는 } 로 끝나야 합니다
 
             여행 정보:
             - 목적지: %s
@@ -886,32 +927,28 @@ public class AIService {
             13. 여행 스타일에 맞는 일정 밀도
             14. 당일치기 여행이므로 하루 일정만 작성
 
-            📋 **응답 형식 (반드시 이 JSON 구조를 따르세요!):**
+            📋 **응답 형식 (절대 준수!):**
 
-            {
-              "textResponse": "친근한 설명 텍스트 (지역 필터링 안내 + 일정 설명)",
-              "scheduleItems": [
-                {
-                  "visitOrder": 1,
-                  "wishlistId": 7,
-                  "placeName": "DTO Test Place",
-                  "lat": 37.5,
-                  "lng": 127.0,
-                  "arrivalTime": "09:00",
-                  "durationMinutes": 120,
-                  "aiComment": "첫 번째 방문 장소"
-                }
-              ]
-            }
+            출력 예시 (이 형태 그대로 따라하세요):
+            {"textResponse":"친근한 설명 텍스트 (지역 필터링 안내 + 일정 설명)","scheduleItems":[{"visitOrder":1,"wishlistId":7,"placeName":"DTO Test Place","lat":37.5,"lng":127.0,"arrivalTime":"09:00","durationMinutes":120,"aiComment":"첫 번째 방문 장소"}]}
 
-            ⚠️ **필수 사항:**
-            - **전체 응답은 위 JSON 객체 형식이어야 합니다 (textResponse + scheduleItems)**
-            - textResponse: 사용자에게 보여줄 친근한 설명 (마크다운 포함 가능)
-            - scheduleItems: 일정 배열 (빈 배열도 가능하지만 필드는 반드시 포함)
-            - wishlistId는 반드시 정수형이어야 합니다 (문자열 불가)
-            - lat, lng는 반드시 숫자형이어야 합니다
-            - JSON 외 다른 텍스트는 절대 포함하지 마세요
-            - 위시리스트에 없는 장소는 절대 추가하지 마세요
+            ⚠️ **절대 필수 사항:**
+            1. **응답 전체가 유효한 JSON 객체여야 함** - { 로 시작해서 } 로 끝
+            2. **textResponse 필드 필수** - 사용자에게 보여줄 친근한 설명 (개행은 \\n 사용)
+            3. **scheduleItems 필드 필수** - 일정 배열 (비어있어도 [] 로 반드시 포함)
+            4. **scheduleItems가 비어있으면 안 됨** - 최소 2-3개 장소는 포함하세요
+            5. **wishlistId는 정수형** (예: 7, 문자열 불가)
+            6. **lat, lng는 숫자형** (예: 37.5, 문자열 불가)
+            7. **JSON 외 텍스트 금지** - 설명, 주석, 마크다운 헤더 등 일체 불가
+            8. **위시리스트에 없는 장소 추가 금지**
+
+            ❌ 잘못된 예시 (절대 금지):
+            - "일정을 추천해드릴게요... { ... }" (JSON 앞에 텍스트)
+            - "{ ... } 즐거운 여행 되세요!" (JSON 뒤에 텍스트)
+            - [{"visitOrder": 1, ...}] (JSON 배열 직접 반환)
+
+            ✅ 올바른 예시:
+            - {"textResponse":"일정을 추천해드릴게요...","scheduleItems":[...]}
             """,
             trip.getDestination(),
             context.get("travelDate"),
@@ -1059,6 +1096,49 @@ public class AIService {
 
         } catch (Exception e) {
             log.debug("부분 textResponse 추출 실패 (정상일 수 있음): {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Legacy 응답에서 텍스트 부분만 추출
+     * "텍스트...\n{...}" 또는 "텍스트...\n[...]" 형태에서 텍스트 부분만 반환
+     */
+    private String extractTextBeforeJson(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return null;
+        }
+
+        try {
+            String trimmed = text.trim();
+
+            // JSON 객체 시작 위치 찾기
+            int jsonObjectStart = trimmed.indexOf("\n{");
+            int jsonArrayStart = trimmed.indexOf("\n[");
+
+            int jsonStart = -1;
+            if (jsonObjectStart != -1 && jsonArrayStart != -1) {
+                jsonStart = Math.min(jsonObjectStart, jsonArrayStart);
+            } else if (jsonObjectStart != -1) {
+                jsonStart = jsonObjectStart;
+            } else if (jsonArrayStart != -1) {
+                jsonStart = jsonArrayStart;
+            }
+
+            // JSON 앞에 텍스트가 있으면 추출
+            if (jsonStart > 0) {
+                String textPart = trimmed.substring(0, jsonStart).trim();
+                if (!textPart.isEmpty()) {
+                    log.info("Legacy 응답에서 텍스트 부분 추출 성공 (길이: {})", textPart.length());
+                    return textPart;
+                }
+            }
+
+            // JSON만 있거나 텍스트를 못 찾으면 null
+            return null;
+
+        } catch (Exception e) {
+            log.debug("텍스트 추출 실패: {}", e.getMessage());
             return null;
         }
     }
@@ -1268,6 +1348,98 @@ public class AIService {
         avgLng = avgLng.divide(new BigDecimal(count), BigDecimal.ROUND_HALF_UP);
 
         return new KoreanCities.Coordinate(avgLat, avgLng);
+    }
+
+    /**
+     * AI 응답의 scheduleItems에서 wishlistId 검증 및 필터링
+     * 존재하지 않는 wishlistId를 가진 항목은 제거
+     *
+     * @param scheduleItems AI가 반환한 일정 항목 목록
+     * @param trip 현재 여행 정보
+     * @return 유효한 wishlistId를 가진 항목만 포함된 목록
+     */
+    private List<Map<String, Object>> validateAndFilterScheduleItems(
+            List<Map<String, Object>> scheduleItems,
+            Trip trip
+    ) {
+        if (scheduleItems == null || scheduleItems.isEmpty()) {
+            return scheduleItems;
+        }
+
+        // 1. scheduleItems에서 wishlistId 추출
+        List<Long> wishlistIds = scheduleItems.stream()
+                .map(item -> item.get("wishlistId"))
+                .filter(Objects::nonNull)
+                .map(id -> {
+                    if (id instanceof Number) {
+                        return ((Number) id).longValue();
+                    }
+                    try {
+                        return Long.parseLong(id.toString());
+                    } catch (NumberFormatException e) {
+                        return null;
+                    }
+                })
+                .filter(Objects::nonNull)
+                .toList();
+
+        if (wishlistIds.isEmpty()) {
+            log.warn("⚠️ scheduleItems에 유효한 wishlistId가 없습니다");
+            return scheduleItems;
+        }
+
+        // 2. DB에서 실제 존재하는 wishlistId 조회
+        List<WishlistItem> existingItems = wishlistItemRepository.findAllById(wishlistIds);
+        Set<Long> existingIds = existingItems.stream()
+                .map(WishlistItem::getId)
+                .collect(Collectors.toSet());
+
+        // 3. 누락된 ID 확인 및 로그
+        Set<Long> requestedIds = new HashSet<>(wishlistIds);
+        Set<Long> missingIds = new HashSet<>(requestedIds);
+        missingIds.removeAll(existingIds);
+
+        if (!missingIds.isEmpty()) {
+            log.warn("⚠️ AI가 존재하지 않는 wishlistId를 사용함 - 필터링됨: {} (tripId={})",
+                    missingIds, trip.getId());
+        }
+
+        // 4. 유효한 항목만 필터링하여 반환
+        List<Map<String, Object>> validItems = new ArrayList<>();
+        for (Map<String, Object> item : scheduleItems) {
+            Object wishlistIdObj = item.get("wishlistId");
+            if (wishlistIdObj == null) {
+                continue;
+            }
+
+            Long wishlistId;
+            if (wishlistIdObj instanceof Number) {
+                wishlistId = ((Number) wishlistIdObj).longValue();
+            } else {
+                try {
+                    wishlistId = Long.parseLong(wishlistIdObj.toString());
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+            }
+
+            if (existingIds.contains(wishlistId)) {
+                validItems.add(item);
+            } else {
+                log.debug("필터링된 항목: wishlistId={}, placeName={}",
+                        wishlistId, item.get("placeName"));
+            }
+        }
+
+        // 5. visitOrder 재정렬
+        for (int i = 0; i < validItems.size(); i++) {
+            validItems.get(i).put("visitOrder", i + 1);
+        }
+
+        log.info("✅ wishlistId 검증 결과: 원본={}개, 유효={}개, 필터링됨={}개",
+                scheduleItems.size(), validItems.size(), scheduleItems.size() - validItems.size());
+
+        return validItems;
     }
 
     /**

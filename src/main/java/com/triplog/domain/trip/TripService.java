@@ -30,7 +30,7 @@ public class TripService {
         Trip trip = Trip.builder()
             .user(user)
             .title(request.getTitle())
-            .destination(request.getDestination() != null ? request.getDestination() : "")
+            .destination(request.getDestination() != null ? request.getDestination() : "") // AI 추천 및 위치 필터링용 (선택사항)
             .travelDate(request.getTravelDate())
             .travelStyle(Trip.TravelStyle.MODERATE) // 기본값
             .isPublic(false) // 기본값

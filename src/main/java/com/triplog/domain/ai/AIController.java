@@ -116,19 +116,18 @@ public class AIController {
             **이벤트 타입:**
             - `CHAT`: AI의 텍스트 응답 (토큰 단위로 실시간 스트리밍)
               - data: {"text": "새로운 텍스트", "index": 누적 길이}
-            - `SCHEDULE_ITEMS`: 추천 일정 배열 (응답 완료 시 한 번)
-              - data: {"scheduleItems": [{visitOrder, wishlistId, placeName, lat, lng, arrivalTime, durationMinutes, aiComment}, ...]}
-            - `MARKER`: 장소 마커 정보 (지도에 표시용, 각 장소별)
-              - data: {"wishlistId", "name", "lat", "lng", "order", "description"}
+            - `MARKER`: 장소 마커 정보 (지도 표시 + 일정 정보, 각 장소별)
+              - data: {"wishlistId", "name", "lat", "lng", "order", "arrivalTime", "durationMinutes", "description"}
+              - **주요 이벤트: 일정 데이터는 MARKER 이벤트로 전달됨**
             - `DONE`: 응답 완료 신호
-              - data: {"message": "응답 완료", "messageId": AI 메시지 ID, "hasScheduleItems": true/false}
+              - data: {"message": "응답 완료", "messageId": AI 메시지 ID, "hasScheduleItems": true/false, "scheduleItems": [...]}
+              - scheduleItems는 호환성을 위해 포함됨 (MARKER 이벤트 사용 권장)
 
             **사용 예시:**
             1. EventSource로 연결: GET /stream?message=친구와 힐링 여행 추천해줘
             2. CHAT 이벤트로 AI 응답 텍스트를 실시간으로 받음
-            3. SCHEDULE_ITEMS 이벤트로 일정 배열을 받아 파싱
-            4. MARKER 이벤트로 추천 장소의 위치 정보를 받아 지도에 표시
-            5. DONE 이벤트로 응답 완료 확인
+            3. MARKER 이벤트로 추천 장소의 위치와 일정 정보를 받아 지도에 표시
+            4. DONE 이벤트로 응답 완료 확인 (또는 scheduleItems 배열 일괄 처리)
 
             **타임아웃:** 60초 (응답이 없으면 자동 종료)
             """
@@ -147,14 +146,14 @@ public class AIController {
                         event: CHAT
                         data: {"text":"여행지를 ","index":10}
 
-                        event: SCHEDULE_ITEMS
-                        data: {"scheduleItems":[{"visitOrder":1,"wishlistId":123,"placeName":"성산일출봉","lat":33.4583,"lng":126.9425,"arrivalTime":"09:00","durationMinutes":120,"aiComment":"일출 명소"}]}
+                        event: MARKER
+                        data: {"wishlistId":123,"name":"성산일출봉","lat":33.4583,"lng":126.9425,"order":1,"arrivalTime":"09:00","durationMinutes":120,"description":"일출 명소"}
 
                         event: MARKER
-                        data: {"wishlistId":123,"name":"성산일출봉","lat":33.4583,"lng":126.9425,"order":1,"description":"일출 명소"}
+                        data: {"wishlistId":124,"name":"우도","lat":33.5011,"lng":126.9542,"order":2,"arrivalTime":"12:00","durationMinutes":180,"description":"섬 여행"}
 
                         event: DONE
-                        data: {"message":"응답 완료","messageId":456,"hasScheduleItems":true}
+                        data: {"message":"응답 완료","messageId":456,"hasScheduleItems":true,"scheduleItems":[...]}
                         """
                 )
             )
