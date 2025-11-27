@@ -18,14 +18,12 @@ import com.triplog.util.LocationExtractor;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -34,9 +32,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AIService {
-
-    @Lazy
-    private final AIService self; // 자기 자신(Spring Proxy)
 
     private final AIConversationRepository conversationRepository;
     private final AIMessageRepository messageRepository;
@@ -55,7 +50,6 @@ public class AIService {
      * - 외부 API 호출(Kakao 자동 추천)은 트랜잭션 밖에서 수행
      * - 실제 DB에 대화/메시지를 저장하는 구간만 @Transactional 로 묶음
      */
-    @Transactional
     public AIConversation startConversation(Long tripId, List<Long> selectedWishlistItemIds) {
         Trip trip = getTripById(tripId);
 
@@ -96,6 +90,7 @@ public class AIService {
     /**
      * 실제 DB에 대화와 초기 AI 메시지를 저장하는 메서드
      */
+    @Transactional
     protected AIConversation createConversationWithInitialMessage(
             Trip trip,
             List<WishlistItem> wishlistItems,
@@ -121,7 +116,7 @@ public class AIService {
 
         // 초기 AI 메시지 생성
         String initialMessage = generateInitialMessage(trip, wishlistItems);
-        self.saveAIMessage(saved, initialMessage, null);
+        saveAIMessage(saved, initialMessage, null);
 
         return saved;
     }
@@ -160,7 +155,6 @@ public class AIService {
 
         // AI 응답 저장용 버퍼
         StringBuilder responseBuffer = new StringBuilder();
-        StringBuilder jsonBuffer = new StringBuilder();
 
         // SSE 실시간 스트리밍용 변수
         final int[] lastSentLength = {0};  // 마지막으로 전송한 텍스트 길이
@@ -385,12 +379,11 @@ public class AIService {
      * AI 일정 적용 (DB에 저장)
      *
      * @param conversationId 대화 ID
-     * @param travelDate 일정 날짜
      * @param wishlistIds 위시리스트 ID 목록 (visitOrder 순서대로) - 방식 1
      * @param aiMessageId AI 메시지 ID (structuredData에서 자동 추출) - 방식 2
      */
     @Transactional
-    public void applySchedule(Long conversationId, LocalDate travelDate, List<Long> wishlistIds, Long aiMessageId) {
+    public void applySchedule(Long conversationId, List<Long> wishlistIds, Long aiMessageId) {
         AIConversation conversation = getConversationById(conversationId);
         Long tripId = conversation.getTrip().getId();
 
@@ -514,7 +507,6 @@ public class AIService {
      * @param count 추천할 장소 개수
      * @return 자동 추가된 위시리스트 항목 목록
      */
-    @Transactional
     public List<WishlistItem> autoRecommendPlaces(Trip trip, int count) {
         // 1) Kakao API 호출 (트랜잭션 X)
         List<KakaoLocalClient.PlaceDocument> docs = fetchKakaoPlaces(trip, count);
@@ -621,12 +613,8 @@ public class AIService {
             }
         }
 
-        log.info("총 {}개 장소 자동 추천 완료: destination={}", recommendedItems.size(), destinationSafe(trip));
+        log.info("총 {}개 장소 자동 추천 완료: destination={}", recommendedItems.size(), trip.getDestination());
         return recommendedItems;
-    }
-
-    private String destinationSafe(Trip trip) {
-        return trip.getDestination();
     }
 
     /**
@@ -1100,12 +1088,12 @@ public class AIService {
      */
     private Map<String, Object> extractStructuredData(String text) {
         try {
-            log.info("extractStructuredData 호출 (Structured Outputs) - text length: {}", text.length());
-
-            if (text.trim().isEmpty()) {
+            if (text == null || text.trim().isEmpty()) {
                 log.warn("JSON 추출 실패 - text is null or empty");
                 return null;
             }
+
+            log.info("extractStructuredData 호출 (Structured Outputs) - text length: {}", text.length());
 
             // Structured Outputs: 전체 응답이 JSON 객체
             // 형식: {"textResponse": "...", "scheduleItems": [...]}
@@ -1268,7 +1256,6 @@ public class AIService {
         }
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveUserMessage(AIConversation conversation, String content) {
         AIMessage message = AIMessage.builder()
             .conversation(conversation)
@@ -1279,7 +1266,6 @@ public class AIService {
         messageRepository.save(message);
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public AIMessage saveAIMessage(AIConversation conversation, String content,
                                    Map<String, Object> structuredData) {
         AIMessage message = AIMessage.builder()
@@ -1405,8 +1391,9 @@ public class AIService {
                 filteredItems.add(item);
             } else {
                 filteredOutItems.add(item);
+                double roundedDistance = Math.round(distance * 10) / 10.0;
                 log.info("위시리스트 필터링: {} ({}) - 거리 {}km > {}km",
-                        place.getPlaceName(), place.getAddress(), distance, RADIUS_KM);
+                        place.getPlaceName(), place.getAddress(), roundedDistance, RADIUS_KM);
             }
         }
 
