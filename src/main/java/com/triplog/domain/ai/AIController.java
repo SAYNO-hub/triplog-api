@@ -350,7 +350,7 @@ public class AIController {
             throw new IllegalArgumentException("wishlistIds 또는 aiMessageId 중 하나는 필수입니다");
         }
 
-        aiService.applySchedule(conversationId, request.getWishlistIds(), request.getAiMessageId());
+        aiService.applySchedule(conversationId, request.getTravelDate(), request.getWishlistIds(), request.getAiMessageId());
 
         Map<String, Object> response = new HashMap<>();
         response.put("conversationId", conversationId);
