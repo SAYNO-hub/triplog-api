@@ -1,5 +1,6 @@
 package com.triplog.dto.tripnote;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.triplog.dto.photo.PhotoListResponseDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteDetailDto;
 import com.triplog.dto.tripnote.TripnoteDto.TripnoteSummaryDto;
@@ -55,6 +56,13 @@ public class TripnoteApiResponseDto {
         private int photoCount;             // 최대 9장 같은 개념
         private LocalDateTime createdAt;    // 노트 생성일
 
+        private boolean shared;
+        // JSON에서는 isShared 라는 이름으로만 나가게 강제
+        @JsonProperty("isShared")
+        public boolean isShared() {
+            return shared;
+        }
+
         public static TripnoteCardResponse from(TripnoteSummaryDto dto) {
             TripInfo tripInfo = TripInfo.builder()
                     .tripId(dto.getTripId())
@@ -79,6 +87,7 @@ public class TripnoteApiResponseDto {
                     .coverPhotoUrl(dto.getCoverPhotoUrl())
                     .photoCount(dto.getPhotoCount())
                     .createdAt(dto.getCreatedAt())
+                    .shared(dto.isShared())
                     .build();
         }
     }
