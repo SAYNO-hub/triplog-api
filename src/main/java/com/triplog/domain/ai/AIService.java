@@ -45,36 +45,59 @@ public class AIService {
 
     /**
      * AI 대화 시작
+     *
+     * - 외부 API 호출(Kakao 자동 추천)은 트랜잭션 밖에서 수행
+     * - 실제 DB에 대화/메시지를 저장하는 구간만 @Transactional 로 묶음
      */
-    @Transactional
     public AIConversation startConversation(Long tripId, List<Long> selectedWishlistItemIds) {
         Trip trip = getTripById(tripId);
 
         // 선택된 위시리스트 조회
-        List<WishlistItem> wishlistItems;
-        if (selectedWishlistItemIds != null && !selectedWishlistItemIds.isEmpty()) {
-            wishlistItems = wishlistItemRepository.findAllById(selectedWishlistItemIds);
-        } else {
-            // "오늘 포함" 선택된 항목만 가져오기 (TODAY_SCHEDULE 상태)
-            wishlistItems = wishlistItemRepository.findByTripAndStatus(trip, WishlistItem.Status.TODAY_SCHEDULE);
-        }
+        List<WishlistItem> wishlistItems = getInitialWishlistItems(trip, selectedWishlistItemIds);
 
         // 위시리스트가 부족하면 자동 추천 (최소 6개 권장 - 국내 당일치기 평균 4-6곳 기준)
         final int MIN_WISHLIST_ITEMS = 6;
         if (wishlistItems.size() < MIN_WISHLIST_ITEMS) {
             log.info("위시리스트 항목이 {}개로 부족하여 자동 추천 시작 (최소 {}개): tripId={}, destination={}",
-                wishlistItems.size(), MIN_WISHLIST_ITEMS, tripId, trip.getDestination());
+                    wishlistItems.size(), MIN_WISHLIST_ITEMS, tripId, trip.getDestination());
 
+            // Kakao API 호출 → 트랜잭션 밖에서 수행
             List<WishlistItem> autoRecommended = autoRecommendPlaces(trip, MIN_WISHLIST_ITEMS - wishlistItems.size());
+
             wishlistItems = new ArrayList<>(wishlistItems);
             wishlistItems.addAll(autoRecommended);
 
             log.info("자동 추천 완료: {}개 장소 추가됨, 총 위시리스트={}개", autoRecommended.size(), wishlistItems.size());
         }
 
+        // 실제 DB에 대화 및 초기 메시지를 저장하는 구간만 짧게 트랜잭션 처리
+        return createConversationWithInitialMessage(trip, wishlistItems, selectedWishlistItemIds);
+    }
+
+    /**
+     * 초기 위시리스트 조회 (선택된 ID 우선, 없으면 TODAY_SCHEDULE)
+     */
+    private List<WishlistItem> getInitialWishlistItems(Trip trip, List<Long> selectedWishlistItemIds) {
+        if (selectedWishlistItemIds != null && !selectedWishlistItemIds.isEmpty()) {
+            return wishlistItemRepository.findAllById(selectedWishlistItemIds);
+        } else {
+            // "오늘 포함" 선택된 항목만 가져오기 (TODAY_SCHEDULE 상태)
+            return wishlistItemRepository.findByTripAndStatus(trip, WishlistItem.Status.TODAY_SCHEDULE);
+        }
+    }
+
+    /**
+     * 실제 DB에 대화와 초기 AI 메시지를 저장하는 짧은 트랜잭션
+     */
+    @Transactional
+    protected AIConversation createConversationWithInitialMessage(
+            Trip trip,
+            List<WishlistItem> wishlistItems,
+            List<Long> selectedWishlistItemIds
+    ) {
         // 컨텍스트 생성
         Map<String, Object> context = new HashMap<>();
-        context.put("tripId", tripId);
+        context.put("tripId", trip.getId());
         context.put("destination", trip.getDestination());
         context.put("travelDate", trip.getTravelDate().toString());
         context.put("travelStyle", trip.getTravelStyle().name());
@@ -101,10 +124,11 @@ public class AIService {
      * 사용자 메시지 처리 및 AI 응답 생성 (스트리밍)
      *
      * ⚠️ 트랜잭션 전략:
-     * - 사용자 메시지 저장: 별도 트랜잭션 (즉시 커밋)
-     * - OpenAI 스트리밍: 트랜잭션 없이 실행 (DB 커넥션 점유 방지)
-     * - AI 메시지 저장: 별도 트랜잭션 (즉시 커밋)
+     * - 이 메서드 자체는 트랜잭션을 열지 않음 (NOT_SUPPORTED)
+     *   → SSE + OpenAI 스트리밍 동안 DB 커넥션 점유 방지
+     * - 사용자/AI 메시지 저장은 REQUIRES_NEW 메서드에서 별도 트랜잭션으로 짧게 처리
      */
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void processUserMessage(Long conversationId, String userMessage,
                                    Consumer<Map<String, Object>> onEvent) {
 
@@ -476,6 +500,8 @@ public class AIService {
 
     /**
      * 위시리스트 자동 추천 (Kakao API로 인기 장소 검색 후 자동 추가)
+     * - Kakao API 호출은 트랜잭션 밖에서 수행
+     * - Place/WishlistItem 저장만 별도의 짧은 트랜잭션에서 처리
      *
      * @param trip 여행 정보
      * @param count 추천할 장소 개수
@@ -483,6 +509,20 @@ public class AIService {
      */
     @Transactional
     public List<WishlistItem> autoRecommendPlaces(Trip trip, int count) {
+        // 1) Kakao API 호출 (트랜잭션 X)
+        List<KakaoLocalClient.PlaceDocument> docs = fetchKakaoPlaces(trip, count);
+        if (docs == null || docs.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        // 2) DB 저장만 짧은 트랜잭션에서 처리
+        return saveRecommendedPlaces(trip, docs, count);
+    }
+
+    /**
+     * Kakao 키워드 검색 (외부 API 호출만 담당, 트랜잭션 없음)
+     */
+    private List<KakaoLocalClient.PlaceDocument> fetchKakaoPlaces(Trip trip, int count) {
         String destination = trip.getDestination();
 
         // destination 없으면 자동 추천 불가
@@ -490,8 +530,6 @@ public class AIService {
             log.warn("destination 없음 - 자동 추천 불가: tripId={}", trip.getId());
             return new ArrayList<>();
         }
-
-        List<WishlistItem> recommendedItems = new ArrayList<>();
 
         try {
             // 1. Kakao 키워드 검색 (목적지 + 관광지/명소)
@@ -506,40 +544,58 @@ public class AIService {
 
             if (searchResponse.getDocuments() == null || searchResponse.getDocuments().isEmpty()) {
                 log.warn("Kakao 검색 결과 없음: destination={}, keyword={}", destination, searchKeyword);
-                return recommendedItems;
+                return new ArrayList<>();;
             }
 
-            // 2. 각 검색 결과를 Place + WishlistItem으로 저장
-            int addedCount = 0;
-            for (KakaoLocalClient.PlaceDocument doc : searchResponse.getDocuments()) {
-                if (addedCount >= count) break;
+            return searchResponse.getDocuments();
+        } catch (Exception e) {
+            log.error("Kakao API 호출 실패: destination={}", destination, e);
+            return new ArrayList<>();
+        }
+    }
 
-                try {
-                    // Place 존재 여부 확인
-                    Place place = placeRepository.findByExternalPlaceId(doc.getId())
+    /**
+     * Kakao 검색 결과를 기반으로 Place + WishlistItem 저장
+     * 짧은 트랜잭션으로만 동작
+     */
+    @Transactional
+    protected List<WishlistItem> saveRecommendedPlaces(
+            Trip trip,
+            List<KakaoLocalClient.PlaceDocument> docs,
+            int maxCount
+    ) {
+        List<WishlistItem> recommendedItems = new ArrayList<>();
+        int addedCount = 0;
+
+        for (KakaoLocalClient.PlaceDocument doc : docs) {
+            if (addedCount >= maxCount) break;
+
+            try {
+                // Place 존재 여부 확인
+                Place place = placeRepository.findByExternalPlaceId(doc.getId())
                         .orElseGet(() -> {
                             // Place가 없으면 새로 생성
                             Place newPlace = Place.builder()
-                                .externalPlaceId(doc.getId())
-                                .placeName(doc.getPlaceName())
-                                .address(doc.getAddressName())
-                                .latitude(doc.getY() != null ? new BigDecimal(doc.getY()) : BigDecimal.ZERO)
-                                .longitude(doc.getX() != null ? new BigDecimal(doc.getX()) : BigDecimal.ZERO)
-                                .category(parseKakaoCategory(doc.getCategoryName()))
-                                .phone(doc.getPhone())
-                                .build();
+                                    .externalPlaceId(doc.getId())
+                                    .placeName(doc.getPlaceName())
+                                    .address(doc.getAddressName())
+                                    .latitude(doc.getY() != null ? new BigDecimal(doc.getY()) : BigDecimal.ZERO)
+                                    .longitude(doc.getX() != null ? new BigDecimal(doc.getX()) : BigDecimal.ZERO)
+                                    .category(parseKakaoCategory(doc.getCategoryName()))
+                                    .phone(doc.getPhone())
+                                    .build();
 
                             return placeRepository.save(newPlace);
                         });
 
-                    // 이미 위시리스트에 있는지 확인 (중복 방지)
-                    if (wishlistItemRepository.existsByTripAndPlace(trip, place)) {
-                        log.debug("이미 위시리스트에 존재하는 장소 건너뜀: {}", place.getPlaceName());
-                        continue;
-                    }
+                // 이미 위시리스트에 있는지 확인 (중복 방지)
+                if (wishlistItemRepository.existsByTripAndPlace(trip, place)) {
+                    log.debug("이미 위시리스트에 존재하는 장소 건너뜀: {}", place.getPlaceName());
+                    continue;
+                }
 
-                    // WishlistItem 생성 (isAiSuggested=true)
-                    WishlistItem wishlistItem = WishlistItem.builder()
+                // WishlistItem 생성 (isAiSuggested=true)
+                WishlistItem wishlistItem = WishlistItem.builder()
                         .trip(trip)
                         .place(place)
                         .isAiSuggested(true)  // AI가 자동 추천한 항목임을 표시
@@ -547,24 +603,23 @@ public class AIService {
                         .isScheduled(false)
                         .build();
 
-                    WishlistItem saved = wishlistItemRepository.save(wishlistItem);
-                    recommendedItems.add(saved);
-                    addedCount++;
+                WishlistItem saved = wishlistItemRepository.save(wishlistItem);
+                recommendedItems.add(saved);
+                addedCount++;
 
-                    log.info("자동 추천 장소 추가: {} (wishlistId={})", place.getPlaceName(), saved.getId());
+                log.info("자동 추천 장소 추가: {} (wishlistId={})", place.getPlaceName(), saved.getId());
 
-                } catch (Exception e) {
-                    log.error("장소 추가 실패: {}", doc.getPlaceName(), e);
-                }
+            } catch (Exception e) {
+                log.error("장소 추가 실패: {}", doc.getPlaceName(), e);
             }
-
-            log.info("총 {}개 장소 자동 추천 완료: destination={}", recommendedItems.size(), destination);
-
-        } catch (Exception e) {
-            log.error("Kakao API 호출 실패: destination={}", destination, e);
         }
 
+        log.info("총 {}개 장소 자동 추천 완료: destination={}", recommendedItems.size(), destinationSafe(trip));
         return recommendedItems;
+    }
+
+    private String destinationSafe(Trip trip) {
+        return trip.getDestination();
     }
 
     /**
@@ -639,7 +694,7 @@ public class AIService {
 
             if (searchResponse.getDocuments() != null && !searchResponse.getDocuments().isEmpty()) {
                 // 첫 번째 검색 결과 사용
-                KakaoLocalClient.PlaceDocument doc = searchResponse.getDocuments().get(0);
+                KakaoLocalClient.PlaceDocument doc = searchResponse.getDocuments().getFirst();
 
                 RecommendedPlaceDto dto = RecommendedPlaceDto.builder()
                     .placeName(doc.getPlaceName())
@@ -748,7 +803,7 @@ public class AIService {
             trip.getTravelDate().toString(),
             trip.getDestination() != null && !trip.getDestination().isEmpty()
                 ? "- 목적지: " + trip.getDestination() : "",
-            placesInfo.toString(),
+                placesInfo,
             prompt != null && !prompt.isEmpty() ? prompt : "효율적이고 즐거운 일정으로 추천해주세요"
         );
 
@@ -985,7 +1040,7 @@ public class AIService {
             trip.getDestination(),
             context.get("travelDate"),
             context.get("travelStyle"),
-            wishlistInfo.toString()
+            wishlistInfo
         );
     }
 
@@ -1192,7 +1247,7 @@ public class AIService {
             Object parsed = objectMapper.readValue(jsonText, Object.class);
 
             if (parsed instanceof List) {
-                return Map.of("scheduleItems", (List<Map<String, Object>>) parsed);
+                return Map.of("scheduleItems", parsed);
             }
 
             if (parsed instanceof Map) {
