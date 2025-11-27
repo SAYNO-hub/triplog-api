@@ -1366,18 +1366,18 @@ public class AIService {
             }
         }
 
-        // 3차: 위시리스트 클러스터링 (최후 수단)
+        // 3차: 위시리스트 클러스터링 (최후 수단은 일단 비활성화)
+        // - 여기서 wishlistItems 안의 place.latitude / longitude 에 접근하려면
+        //   활성 세션(트랜잭션) 안에서 미리 로딩되어 있어야 하는데,
+        //   현재 processUserMessage 는 Propagation.NOT_SUPPORTED 로 동작하면서
+        //   별도 트랜잭션 없이 호출되기 때문에 LazyInitializationException 이 발생할 수 있다.
+        //
+        // - 이를 안전하게 쓰려면 "클러스터링 계산용 전용 @Transactional(readOnly = true) 메서드" 에서
+        //   DTO 로 필요한 값만 뽑아오는 등 구조를 더 쪼개야 해서,
+        //   당장은 위험한 3차 클러스터링 대신 필터링을 생략하는 쪽으로 동작시킨다.
         if (center == null) {
-            center = findDominantCluster(wishlistItems);
-            if (center != null) {
-                location = "클러스터 중심";
-                log.info("위시리스트 클러스터링 사용: lat={}, lng={}", center.getLatitude(), center.getLongitude());
-            }
-        }
-
-        // 지역 정보를 찾지 못했으면 필터링하지 않음
-        if (center == null) {
-            log.warn("지역 정보를 찾을 수 없어 필터링을 건너뜁니다");
+            log.warn("지역 정보를 찾을 수 없어 클러스터링 없이 필터링을 건너뜁니다. (message=\"{}\", destination={})",
+                    userMessage, trip.getDestination());
             return new LocationFilterResult(wishlistItems, null, Collections.emptyList());
         }
 
