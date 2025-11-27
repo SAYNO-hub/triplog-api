@@ -351,7 +351,7 @@ public class TripnoteService {
                 .coverPhotoUrl(coverUrl)
                 .photoCount(photoCount)
                 .createdAt(note.getCreatedAt())
-                .isShared(isShared)
+                .shared(isShared)
                 .build();
     }
 
