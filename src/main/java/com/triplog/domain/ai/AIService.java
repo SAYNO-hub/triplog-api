@@ -276,6 +276,30 @@ public class AIService {
                                 }
                             }
                             log.info("✅ MARKER 이벤트 전송 완료: {}개 항목", scheduleItems.size());
+
+                            // ✅ 프론트엔드 Legacy 호환: scheduleItems를 JSON 텍스트로 CHAT 이벤트 전송
+                            try {
+                                StringBuilder jsonText = new StringBuilder("\n\n");
+                                for (int j = 0; j < scheduleItems.size(); j++) {
+                                    Map<String, Object> item = scheduleItems.get(j);
+                                    String itemJson = objectMapper.writeValueAsString(item);
+                                    jsonText.append(itemJson);
+                                    if (j < scheduleItems.size() - 1) {
+                                        jsonText.append(",\n");
+                                    }
+                                }
+
+                                onEvent.accept(Map.of(
+                                    "type", "CHAT",
+                                    "data", Map.of(
+                                        "text", jsonText.toString(),
+                                        "index", lastSentLength[0] + jsonText.length()
+                                    )
+                                ));
+                                log.info("✅ scheduleItems JSON 텍스트 전송 완료 (Legacy 호환)");
+                            } catch (Exception e) {
+                                log.error("scheduleItems JSON 텍스트 전송 실패", e);
+                            }
                         }
                     } else {
                         log.warn("⚠️ scheduleItems 없음 - structuredData={}", structuredData);
@@ -1069,12 +1093,18 @@ public class AIService {
                 char c = partialJson.charAt(i);
 
                 if (escaped) {
-                    // 이스케이프 문자 처리
-                    text.append(c);
+                    // 이스케이프 문자 처리 - 바로 디코딩
+                    switch (c) {
+                        case 'n': text.append('\n'); break;
+                        case 't': text.append('\t'); break;
+                        case 'r': text.append('\r'); break;
+                        case '"': text.append('"'); break;
+                        case '\\': text.append('\\'); break;
+                        default: text.append(c); break;
+                    }
                     escaped = false;
                 } else if (c == '\\') {
-                    // 이스케이프 시작
-                    text.append(c);
+                    // 이스케이프 시작 - 백슬래시는 추가하지 않고 다음 문자 대기
                     escaped = true;
                 } else if (c == '"') {
                     // textResponse 끝
@@ -1086,12 +1116,10 @@ public class AIService {
                 i++;
             }
 
+            // 스트리밍 중 마지막이 \로 끝나면 아직 이스케이프 미완성
+            // 이 경우 다음 청크를 기다려야 하므로 마지막 위치 조정 필요 없음 (부분 결과 반환)
+
             String result = text.toString();
-            // JSON 이스케이프 디코딩 (간단한 처리)
-            result = result.replace("\\n", "\n")
-                           .replace("\\t", "\t")
-                           .replace("\\\"", "\"")
-                           .replace("\\\\", "\\");
 
             return result.isEmpty() ? null : result;
 
