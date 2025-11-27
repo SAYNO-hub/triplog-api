@@ -172,9 +172,10 @@ public class AIService {
                                     log.error("❌ 텍스트 추출 실패 - 전체 응답 사용 (JSON 포함 가능)");
                                 }
                             } else {
-                                // JSON으로 시작하지만 textResponse 필드가 없음 (드문 케이스)
-                                log.warn("⚠️ JSON 형식이지만 textResponse 필드 없음");
-                                currentText = buffer;
+                                // JSON으로 시작하지만 textResponse 값을 아직 추출 못함
+                                // 스트리밍 중이므로 다음 청크를 기다림 (아무것도 전송하지 않음)
+                                log.debug("JSON 파싱 중 - textResponse 대기 (버퍼 길이: {})", buffer.length());
+                                // currentText는 null로 유지 - 아무것도 전송하지 않음
                             }
                         }
 
