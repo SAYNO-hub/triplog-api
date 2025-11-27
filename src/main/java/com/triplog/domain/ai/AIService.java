@@ -15,7 +15,6 @@ import com.triplog.external.OpenAIClient;
 import com.triplog.util.GeoUtils;
 import com.triplog.util.KoreanCities;
 import com.triplog.util.LocationExtractor;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,7 +22,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -46,59 +45,36 @@ public class AIService {
 
     /**
      * AI 대화 시작
-     *
-     * - 외부 API 호출(Kakao 자동 추천)은 트랜잭션 밖에서 수행
-     * - 실제 DB에 대화/메시지를 저장하는 구간만 @Transactional 로 묶음
      */
+    @Transactional
     public AIConversation startConversation(Long tripId, List<Long> selectedWishlistItemIds) {
         Trip trip = getTripById(tripId);
 
         // 선택된 위시리스트 조회
-        List<WishlistItem> wishlistItems = getInitialWishlistItems(trip, selectedWishlistItemIds);
+        List<WishlistItem> wishlistItems;
+        if (selectedWishlistItemIds != null && !selectedWishlistItemIds.isEmpty()) {
+            wishlistItems = wishlistItemRepository.findAllById(selectedWishlistItemIds);
+        } else {
+            // "오늘 포함" 선택된 항목만 가져오기 (TODAY_SCHEDULE 상태)
+            wishlistItems = wishlistItemRepository.findByTripAndStatus(trip, WishlistItem.Status.TODAY_SCHEDULE);
+        }
 
         // 위시리스트가 부족하면 자동 추천 (최소 6개 권장 - 국내 당일치기 평균 4-6곳 기준)
         final int MIN_WISHLIST_ITEMS = 6;
         if (wishlistItems.size() < MIN_WISHLIST_ITEMS) {
             log.info("위시리스트 항목이 {}개로 부족하여 자동 추천 시작 (최소 {}개): tripId={}, destination={}",
-                    wishlistItems.size(), MIN_WISHLIST_ITEMS, tripId, trip.getDestination());
+                wishlistItems.size(), MIN_WISHLIST_ITEMS, tripId, trip.getDestination());
 
-            // Kakao API 호출 → 트랜잭션 밖에서 수행
             List<WishlistItem> autoRecommended = autoRecommendPlaces(trip, MIN_WISHLIST_ITEMS - wishlistItems.size());
-
             wishlistItems = new ArrayList<>(wishlistItems);
             wishlistItems.addAll(autoRecommended);
 
             log.info("자동 추천 완료: {}개 장소 추가됨, 총 위시리스트={}개", autoRecommended.size(), wishlistItems.size());
         }
 
-        // 실제 DB에 대화 및 초기 메시지를 저장하는 구간만 짧게 트랜잭션 처리
-        return createConversationWithInitialMessage(trip, wishlistItems, selectedWishlistItemIds);
-    }
-
-    /**
-     * 초기 위시리스트 조회 (선택된 ID 우선, 없으면 TODAY_SCHEDULE)
-     */
-    private List<WishlistItem> getInitialWishlistItems(Trip trip, List<Long> selectedWishlistItemIds) {
-        if (selectedWishlistItemIds != null && !selectedWishlistItemIds.isEmpty()) {
-            return wishlistItemRepository.findAllById(selectedWishlistItemIds);
-        } else {
-            // "오늘 포함" 선택된 항목만 가져오기 (TODAY_SCHEDULE 상태)
-            return wishlistItemRepository.findByTripAndStatus(trip, WishlistItem.Status.TODAY_SCHEDULE);
-        }
-    }
-
-    /**
-     * 실제 DB에 대화와 초기 AI 메시지를 저장하는 메서드
-     */
-    @Transactional
-    protected AIConversation createConversationWithInitialMessage(
-            Trip trip,
-            List<WishlistItem> wishlistItems,
-            List<Long> selectedWishlistItemIds
-    ) {
         // 컨텍스트 생성
         Map<String, Object> context = new HashMap<>();
-        context.put("tripId", trip.getId());
+        context.put("tripId", tripId);
         context.put("destination", trip.getDestination());
         context.put("travelDate", trip.getTravelDate().toString());
         context.put("travelStyle", trip.getTravelStyle().name());
@@ -125,12 +101,10 @@ public class AIService {
      * 사용자 메시지 처리 및 AI 응답 생성 (스트리밍)
      *
      * ⚠️ 트랜잭션 전략:
-     * - 이 메서드 자체는 트랜잭션을 열지 않음 (NOT_SUPPORTED)
-     *   → SSE + OpenAI 스트리밍 동안 DB 커넥션 점유 방지
-     * - 사용자/AI 메시지 저장은 REQUIRES_NEW 메서드에서 별도 트랜잭션으로 짧게 처리
+     * - 사용자 메시지 저장: 별도 트랜잭션 (즉시 커밋)
+     * - OpenAI 스트리밍: 트랜잭션 없이 실행 (DB 커넥션 점유 방지)
+     * - AI 메시지 저장: 별도 트랜잭션 (즉시 커밋)
      */
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    @SuppressWarnings("unchecked")
     public void processUserMessage(Long conversationId, String userMessage,
                                    Consumer<Map<String, Object>> onEvent) {
 
@@ -155,6 +129,7 @@ public class AIService {
 
         // AI 응답 저장용 버퍼
         StringBuilder responseBuffer = new StringBuilder();
+        StringBuilder jsonBuffer = new StringBuilder();
 
         // SSE 실시간 스트리밍용 변수
         final int[] lastSentLength = {0};  // 마지막으로 전송한 텍스트 길이
@@ -338,7 +313,7 @@ public class AIService {
 
                     AIMessage savedMessage = saveAIMessage(
                         conversation,
-                        textResponse,
+                        textResponse != null ? textResponse : fullResponse,  // textResponse 우선, 없으면 fullResponse
                         dataToStore
                     );
 
@@ -359,7 +334,7 @@ public class AIService {
                     log.info("✅ AI 스트리밍 완료: conversationId={}, scheduleItemsCount={}, textLength={}",
                         conversationId,
                         scheduleItems != null ? scheduleItems.size() : 0,
-                        textResponse.length());
+                        textResponse != null ? textResponse.length() : 0);
                 } catch (Exception e) {
                     log.error("❌ 완료 처리 실패", e);
                     try {
@@ -379,11 +354,12 @@ public class AIService {
      * AI 일정 적용 (DB에 저장)
      *
      * @param conversationId 대화 ID
+     * @param travelDate 일정 날짜
      * @param wishlistIds 위시리스트 ID 목록 (visitOrder 순서대로) - 방식 1
      * @param aiMessageId AI 메시지 ID (structuredData에서 자동 추출) - 방식 2
      */
     @Transactional
-    public void applySchedule(Long conversationId, List<Long> wishlistIds, Long aiMessageId) {
+    public void applySchedule(Long conversationId, LocalDate travelDate, List<Long> wishlistIds, Long aiMessageId) {
         AIConversation conversation = getConversationById(conversationId);
         Long tripId = conversation.getTrip().getId();
 
@@ -500,28 +476,13 @@ public class AIService {
 
     /**
      * 위시리스트 자동 추천 (Kakao API로 인기 장소 검색 후 자동 추가)
-     * - Kakao API 호출은 트랜잭션 밖에서 수행
-     * - Place/WishlistItem 저장만 별도의 짧은 트랜잭션에서 처리
      *
      * @param trip 여행 정보
      * @param count 추천할 장소 개수
      * @return 자동 추가된 위시리스트 항목 목록
      */
+    @Transactional
     public List<WishlistItem> autoRecommendPlaces(Trip trip, int count) {
-        // 1) Kakao API 호출 (트랜잭션 X)
-        List<KakaoLocalClient.PlaceDocument> docs = fetchKakaoPlaces(trip, count);
-        if (docs == null || docs.isEmpty()) {
-            return new ArrayList<>();
-        }
-
-        // 2) DB 저장만 짧은 트랜잭션에서 처리
-        return saveRecommendedPlaces(trip, docs, count);
-    }
-
-    /**
-     * Kakao 키워드 검색 (외부 API 호출만 담당, 트랜잭션 없음)
-     */
-    private List<KakaoLocalClient.PlaceDocument> fetchKakaoPlaces(Trip trip, int count) {
         String destination = trip.getDestination();
 
         // destination 없으면 자동 추천 불가
@@ -529,6 +490,8 @@ public class AIService {
             log.warn("destination 없음 - 자동 추천 불가: tripId={}", trip.getId());
             return new ArrayList<>();
         }
+
+        List<WishlistItem> recommendedItems = new ArrayList<>();
 
         try {
             // 1. Kakao 키워드 검색 (목적지 + 관광지/명소)
@@ -543,58 +506,40 @@ public class AIService {
 
             if (searchResponse.getDocuments() == null || searchResponse.getDocuments().isEmpty()) {
                 log.warn("Kakao 검색 결과 없음: destination={}, keyword={}", destination, searchKeyword);
-                return new ArrayList<>();
+                return recommendedItems;
             }
 
-            return searchResponse.getDocuments();
-        } catch (Exception e) {
-            log.error("Kakao API 호출 실패: destination={}", destination, e);
-            return new ArrayList<>();
-        }
-    }
+            // 2. 각 검색 결과를 Place + WishlistItem으로 저장
+            int addedCount = 0;
+            for (KakaoLocalClient.PlaceDocument doc : searchResponse.getDocuments()) {
+                if (addedCount >= count) break;
 
-    /**
-     * Kakao 검색 결과를 기반으로 Place + WishlistItem 저장
-     * 짧은 트랜잭션으로만 동작
-     */
-    @Transactional
-    protected List<WishlistItem> saveRecommendedPlaces(
-            Trip trip,
-            List<KakaoLocalClient.PlaceDocument> docs,
-            int maxCount
-    ) {
-        List<WishlistItem> recommendedItems = new ArrayList<>();
-        int addedCount = 0;
-
-        for (KakaoLocalClient.PlaceDocument doc : docs) {
-            if (addedCount >= maxCount) break;
-
-            try {
-                // Place 존재 여부 확인
-                Place place = placeRepository.findByExternalPlaceId(doc.getId())
+                try {
+                    // Place 존재 여부 확인
+                    Place place = placeRepository.findByExternalPlaceId(doc.getId())
                         .orElseGet(() -> {
                             // Place가 없으면 새로 생성
                             Place newPlace = Place.builder()
-                                    .externalPlaceId(doc.getId())
-                                    .placeName(doc.getPlaceName())
-                                    .address(doc.getAddressName())
-                                    .latitude(doc.getY() != null ? new BigDecimal(doc.getY()) : BigDecimal.ZERO)
-                                    .longitude(doc.getX() != null ? new BigDecimal(doc.getX()) : BigDecimal.ZERO)
-                                    .category(parseKakaoCategory(doc.getCategoryName()))
-                                    .phone(doc.getPhone())
-                                    .build();
+                                .externalPlaceId(doc.getId())
+                                .placeName(doc.getPlaceName())
+                                .address(doc.getAddressName())
+                                .latitude(doc.getY() != null ? new BigDecimal(doc.getY()) : BigDecimal.ZERO)
+                                .longitude(doc.getX() != null ? new BigDecimal(doc.getX()) : BigDecimal.ZERO)
+                                .category(parseKakaoCategory(doc.getCategoryName()))
+                                .phone(doc.getPhone())
+                                .build();
 
                             return placeRepository.save(newPlace);
                         });
 
-                // 이미 위시리스트에 있는지 확인 (중복 방지)
-                if (wishlistItemRepository.existsByTripAndPlace(trip, place)) {
-                    log.debug("이미 위시리스트에 존재하는 장소 건너뜀: {}", place.getPlaceName());
-                    continue;
-                }
+                    // 이미 위시리스트에 있는지 확인 (중복 방지)
+                    if (wishlistItemRepository.existsByTripAndPlace(trip, place)) {
+                        log.debug("이미 위시리스트에 존재하는 장소 건너뜀: {}", place.getPlaceName());
+                        continue;
+                    }
 
-                // WishlistItem 생성 (isAiSuggested=true)
-                WishlistItem wishlistItem = WishlistItem.builder()
+                    // WishlistItem 생성 (isAiSuggested=true)
+                    WishlistItem wishlistItem = WishlistItem.builder()
                         .trip(trip)
                         .place(place)
                         .isAiSuggested(true)  // AI가 자동 추천한 항목임을 표시
@@ -602,18 +547,23 @@ public class AIService {
                         .isScheduled(false)
                         .build();
 
-                WishlistItem saved = wishlistItemRepository.save(wishlistItem);
-                recommendedItems.add(saved);
-                addedCount++;
+                    WishlistItem saved = wishlistItemRepository.save(wishlistItem);
+                    recommendedItems.add(saved);
+                    addedCount++;
 
-                log.info("자동 추천 장소 추가: {} (wishlistId={})", place.getPlaceName(), saved.getId());
+                    log.info("자동 추천 장소 추가: {} (wishlistId={})", place.getPlaceName(), saved.getId());
 
-            } catch (Exception e) {
-                log.error("장소 추가 실패: {}", doc.getPlaceName(), e);
+                } catch (Exception e) {
+                    log.error("장소 추가 실패: {}", doc.getPlaceName(), e);
+                }
             }
+
+            log.info("총 {}개 장소 자동 추천 완료: destination={}", recommendedItems.size(), destination);
+
+        } catch (Exception e) {
+            log.error("Kakao API 호출 실패: destination={}", destination, e);
         }
 
-        log.info("총 {}개 장소 자동 추천 완료: destination={}", recommendedItems.size(), trip.getDestination());
         return recommendedItems;
     }
 
@@ -689,7 +639,7 @@ public class AIService {
 
             if (searchResponse.getDocuments() != null && !searchResponse.getDocuments().isEmpty()) {
                 // 첫 번째 검색 결과 사용
-                KakaoLocalClient.PlaceDocument doc = searchResponse.getDocuments().getFirst();
+                KakaoLocalClient.PlaceDocument doc = searchResponse.getDocuments().get(0);
 
                 RecommendedPlaceDto dto = RecommendedPlaceDto.builder()
                     .placeName(doc.getPlaceName())
@@ -798,7 +748,7 @@ public class AIService {
             trip.getTravelDate().toString(),
             trip.getDestination() != null && !trip.getDestination().isEmpty()
                 ? "- 목적지: " + trip.getDestination() : "",
-                placesInfo,
+            placesInfo.toString(),
             prompt != null && !prompt.isEmpty() ? prompt : "효율적이고 즐거운 일정으로 추천해주세요"
         );
 
@@ -1043,7 +993,7 @@ public class AIService {
             trip.getDestination(),
             context.get("travelDate"),
             context.get("travelStyle"),
-            wishlistInfo
+            wishlistInfo.toString()
         );
     }
 
@@ -1096,12 +1046,12 @@ public class AIService {
      */
     private Map<String, Object> extractStructuredData(String text) {
         try {
+            log.info("extractStructuredData 호출 (Structured Outputs) - text length: {}", text.length());
+
             if (text == null || text.trim().isEmpty()) {
                 log.warn("JSON 추출 실패 - text is null or empty");
                 return null;
             }
-
-            log.info("extractStructuredData 호출 (Structured Outputs) - text length: {}", text.length());
 
             // Structured Outputs: 전체 응답이 JSON 객체
             // 형식: {"textResponse": "...", "scheduleItems": [...]}
@@ -1250,7 +1200,7 @@ public class AIService {
             Object parsed = objectMapper.readValue(jsonText, Object.class);
 
             if (parsed instanceof List) {
-                return Map.of("scheduleItems", parsed);
+                return Map.of("scheduleItems", (List<Map<String, Object>>) parsed);
             }
 
             if (parsed instanceof Map) {
@@ -1264,6 +1214,7 @@ public class AIService {
         }
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveUserMessage(AIConversation conversation, String content) {
         AIMessage message = AIMessage.builder()
             .conversation(conversation)
@@ -1274,6 +1225,7 @@ public class AIService {
         messageRepository.save(message);
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public AIMessage saveAIMessage(AIConversation conversation, String content,
                                    Map<String, Object> structuredData) {
         AIMessage message = AIMessage.builder()
@@ -1399,9 +1351,8 @@ public class AIService {
                 filteredItems.add(item);
             } else {
                 filteredOutItems.add(item);
-                double roundedDistance = Math.round(distance * 10) / 10.0;
-                log.info("위시리스트 필터링: {} ({}) - 거리 {}km > {}km",
-                        place.getPlaceName(), place.getAddress(), roundedDistance, RADIUS_KM);
+                log.info("위시리스트 필터링: {} ({}) - 거리 {:.1f}km > {}km",
+                        place.getPlaceName(), place.getAddress(), distance, RADIUS_KM);
             }
         }
 
@@ -1437,8 +1388,8 @@ public class AIService {
             return null;
         }
 
-        avgLat = avgLat.divide(new BigDecimal(count), RoundingMode.HALF_UP);
-        avgLng = avgLng.divide(new BigDecimal(count), RoundingMode.HALF_UP);
+        avgLat = avgLat.divide(new BigDecimal(count), BigDecimal.ROUND_HALF_UP);
+        avgLng = avgLng.divide(new BigDecimal(count), BigDecimal.ROUND_HALF_UP);
 
         return new KoreanCities.Coordinate(avgLat, avgLng);
     }
@@ -1538,7 +1489,6 @@ public class AIService {
     /**
      * 지역 필터링 결과
      */
-    @Getter
     public static class LocationFilterResult {
         private final List<WishlistItem> filteredItems;
         private final String location;
@@ -1550,5 +1500,16 @@ public class AIService {
             this.filteredOutItems = filteredOutItems;
         }
 
+        public List<WishlistItem> getFilteredItems() {
+            return filteredItems;
+        }
+
+        public String getLocation() {
+            return location;
+        }
+
+        public List<WishlistItem> getFilteredOutItems() {
+            return filteredOutItems;
+        }
     }
 }
