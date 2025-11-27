@@ -172,9 +172,10 @@ public class AIService {
                                     log.error("❌ 텍스트 추출 실패 - 전체 응답 사용 (JSON 포함 가능)");
                                 }
                             } else {
-                                // JSON으로 시작하지만 textResponse 필드가 없음 (드문 케이스)
-                                log.warn("⚠️ JSON 형식이지만 textResponse 필드 없음");
-                                currentText = buffer;
+                                // JSON으로 시작하지만 textResponse 값을 아직 추출 못함
+                                // 스트리밍 중이므로 다음 청크를 기다림 (아무것도 전송하지 않음)
+                                log.debug("JSON 파싱 중 - textResponse 대기 (버퍼 길이: {})", buffer.length());
+                                // currentText는 null로 유지 - 아무것도 전송하지 않음
                             }
                         }
 
@@ -275,6 +276,30 @@ public class AIService {
                                 }
                             }
                             log.info("✅ MARKER 이벤트 전송 완료: {}개 항목", scheduleItems.size());
+
+                            // ✅ 프론트엔드 Legacy 호환: scheduleItems를 JSON 텍스트로 CHAT 이벤트 전송
+                            try {
+                                StringBuilder jsonText = new StringBuilder("\n\n");
+                                for (int j = 0; j < scheduleItems.size(); j++) {
+                                    Map<String, Object> item = scheduleItems.get(j);
+                                    String itemJson = objectMapper.writeValueAsString(item);
+                                    jsonText.append(itemJson);
+                                    if (j < scheduleItems.size() - 1) {
+                                        jsonText.append(",\n");
+                                    }
+                                }
+
+                                onEvent.accept(Map.of(
+                                    "type", "CHAT",
+                                    "data", Map.of(
+                                        "text", jsonText.toString(),
+                                        "index", lastSentLength[0] + jsonText.length()
+                                    )
+                                ));
+                                log.info("✅ scheduleItems JSON 텍스트 전송 완료 (Legacy 호환)");
+                            } catch (Exception e) {
+                                log.error("scheduleItems JSON 텍스트 전송 실패", e);
+                            }
                         }
                     } else {
                         log.warn("⚠️ scheduleItems 없음 - structuredData={}", structuredData);
@@ -935,6 +960,13 @@ public class AIService {
             ⚠️ **절대 필수 사항:**
             1. **응답 전체가 유효한 JSON 객체여야 함** - { 로 시작해서 } 로 끝
             2. **textResponse 필드 필수** - 사용자에게 보여줄 친근한 설명 (개행은 \\n 사용)
+               📝 **textResponse 작성 가이드 (풍부하게 작성!):**
+               - 인사 및 일정 소개 (1-2문장)
+               - 각 장소별 간단한 팁 또는 추천 포인트
+               - 장소 간 예상 이동 시간 안내 (예: "해운대에서 광안리까지는 차로 약 15분 소요됩니다")
+               - 예상 총 비용 안내 (예: "예상 총 비용: 입장료 약 5,000원, 식비 약 30,000원")
+               - 일반적인 혼잡도 정보 (예: "주말 오후에는 붐빌 수 있으니 오전 방문을 추천드려요")
+               - 마무리 인사
             3. **scheduleItems 필드 필수** - 일정 배열 (비어있어도 [] 로 반드시 포함)
             4. **scheduleItems가 비어있으면 안 됨** - 최소 2-3개 장소는 포함하세요
             5. **wishlistId는 정수형** (예: 7, 문자열 불가)
@@ -1068,12 +1100,18 @@ public class AIService {
                 char c = partialJson.charAt(i);
 
                 if (escaped) {
-                    // 이스케이프 문자 처리
-                    text.append(c);
+                    // 이스케이프 문자 처리 - 바로 디코딩
+                    switch (c) {
+                        case 'n': text.append('\n'); break;
+                        case 't': text.append('\t'); break;
+                        case 'r': text.append('\r'); break;
+                        case '"': text.append('"'); break;
+                        case '\\': text.append('\\'); break;
+                        default: text.append(c); break;
+                    }
                     escaped = false;
                 } else if (c == '\\') {
-                    // 이스케이프 시작
-                    text.append(c);
+                    // 이스케이프 시작 - 백슬래시는 추가하지 않고 다음 문자 대기
                     escaped = true;
                 } else if (c == '"') {
                     // textResponse 끝
@@ -1085,12 +1123,10 @@ public class AIService {
                 i++;
             }
 
+            // 스트리밍 중 마지막이 \로 끝나면 아직 이스케이프 미완성
+            // 이 경우 다음 청크를 기다려야 하므로 마지막 위치 조정 필요 없음 (부분 결과 반환)
+
             String result = text.toString();
-            // JSON 이스케이프 디코딩 (간단한 처리)
-            result = result.replace("\\n", "\n")
-                           .replace("\\t", "\t")
-                           .replace("\\\"", "\"")
-                           .replace("\\\\", "\\");
 
             return result.isEmpty() ? null : result;
 
