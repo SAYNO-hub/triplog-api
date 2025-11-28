@@ -350,10 +350,11 @@ public class AIController {
             throw new IllegalArgumentException("wishlistIds 또는 aiMessageId 중 하나는 필수입니다");
         }
 
-        aiService.applySchedule(conversationId, request.getTravelDate(), request.getWishlistIds(), request.getAiMessageId());
+        String conversationStatus = aiService.applySchedule(conversationId, request.getTravelDate(), request.getWishlistIds(), request.getAiMessageId());
 
         Map<String, Object> response = new HashMap<>();
         response.put("conversationId", conversationId);
+        response.put("conversationStatus", conversationStatus);  // ✅ 대화 상태 반환 (COMPLETED)
         response.put("message", "일정이 확정되었습니다");
 
         // scheduleCount는 wishlistIds가 있을 때만 표시 (aiMessageId 사용 시에는 알 수 없음)

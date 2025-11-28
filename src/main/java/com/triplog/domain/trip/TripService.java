@@ -104,34 +104,34 @@ public class TripService {
             throw new IllegalStateException("여행을 삭제할 권한이 없습니다");
         }
 
-        log.info("여행 삭제 시작: tripId={}", tripId);
+        log.info("🗑️ 여행 삭제 시작: tripId={}", tripId);
 
         // 1. AI 메시지 삭제 (ai_conversations를 참조)
         List<AIConversation> conversations = aiConversationRepository.findByTrip(trip);
         if (!conversations.isEmpty()) {
             aiMessageRepository.deleteByConversationIn(conversations);
-            log.info("AI 메시지 삭제 완료: {}개 대화의 메시지", conversations.size());
+            log.info("✅ AI 메시지 삭제 완료: {}개 대화의 메시지", conversations.size());
         }
 
         // 2. AI 대화 삭제
         aiConversationRepository.deleteByTrip(trip);
-        log.info("AI 대화 삭제 완료");
+        log.info("✅ AI 대화 삭제 완료");
 
         // 3. 일정 삭제
         scheduleItemRepository.deleteByTrip(trip);
-        log.info("일정 삭제 완료");
+        log.info("✅ 일정 삭제 완료");
 
         // 4. 위시리스트 삭제
         wishlistItemRepository.deleteByTrip(trip);
-        log.info("위시리스트 삭제 완료");
+        log.info("✅ 위시리스트 삭제 완료");
 
         // 5. 여행노트 삭제
         tripnoteRepository.deleteByTrip(trip);
-        log.info("여행노트 삭제 완료");
+        log.info("✅ 여행노트 삭제 완료");
 
         // 6. 여행 삭제
         tripRepository.delete(trip);
-        log.info("여행 삭제 완료: tripId={}", tripId);
+        log.info("✅ 여행 삭제 완료: tripId={}", tripId);
     }
 
     // Helper methods
