@@ -195,12 +195,12 @@ public class AIService {
                                 lastSentLength[0] = currentText.length();
                                 log.debug("SSE 스트리밍: {}자 전송 (전체 {}자)", newText.length(), currentText.length());
                             } catch (Exception e) {
-                                log.error("CHAT 이벤트 전송 실패", e);
+                                log.error("❌ CHAT 이벤트 전송 실패", e);
                             }
                         }
                     }
                 } catch (Exception e) {
-                    log.error("청크 처리 실패 (계속 진행)", e);
+                    log.error("❌ 청크 처리 실패 (계속 진행)", e);
                     // 에러가 발생해도 스트리밍은 계속 진행
                 }
             },
@@ -215,7 +215,7 @@ public class AIService {
                         structuredData = extractStructuredData(fullResponse);
                         log.info("JSON 파싱 성공: structuredData={}", structuredData != null);
                     } catch (Exception e) {
-                        log.error("JSON 파싱 실패 - fullResponse:\n{}", fullResponse, e);
+                        log.error("❌ JSON 파싱 실패 - fullResponse:\n{}", fullResponse, e);
                     }
 
                     // textResponse는 이미 실시간으로 전송했으므로 여기서는 추출만
@@ -272,7 +272,7 @@ public class AIService {
                                     log.debug("✅ MARKER 이벤트 전송: {} (order={}, arrivalTime={})",
                                         markerData.get("name"), markerData.get("order"), markerData.get("arrivalTime"));
                                 } catch (Exception e) {
-                                    log.error("MARKER 이벤트 전송 실패 - item index: {}", i, e);
+                                    log.error("❌ MARKER 이벤트 전송 실패 - item index: {}", i, e);
                                 }
                             }
                             log.info("✅ MARKER 이벤트 전송 완료: {}개 항목", scheduleItems.size());
@@ -298,7 +298,7 @@ public class AIService {
                                 ));
                                 log.info("✅ scheduleItems JSON 텍스트 전송 완료 (Legacy 호환)");
                             } catch (Exception e) {
-                                log.error("scheduleItems JSON 텍스트 전송 실패", e);
+                                log.error("❌ scheduleItems JSON 텍스트 전송 실패", e);
                             }
                         }
                     } else {
@@ -343,7 +343,7 @@ public class AIService {
                             "data", Map.of("message", "응답 처리 중 오류 발생: " + e.getMessage())
                         ));
                     } catch (Exception e2) {
-                        log.error("에러 이벤트 전송도 실패", e2);
+                        log.error("❌ 에러 이벤트 전송도 실패", e2);
                     }
                 }
             }
@@ -359,7 +359,7 @@ public class AIService {
      * @param aiMessageId AI 메시지 ID (structuredData에서 자동 추출) - 방식 2
      */
     @Transactional
-    public void applySchedule(Long conversationId, LocalDate travelDate, List<Long> wishlistIds, Long aiMessageId) {
+    public String applySchedule(Long conversationId, LocalDate travelDate, List<Long> wishlistIds, Long aiMessageId) {
         AIConversation conversation = getConversationById(conversationId);
         Long tripId = conversation.getTrip().getId();
 
@@ -427,10 +427,12 @@ public class AIService {
 
         // 대화 완료 처리 (ACTIVE → COMPLETED)
         conversation.complete();
-        log.info("AI 대화 완료 처리: conversationId={}, status={}", conversationId, conversation.getStatus());
+        log.info("✅ AI 대화 완료 처리: conversationId={}, status={}", conversationId, conversation.getStatus());
 
         log.info("AI 일정 적용 완료: conversationId={}, wishlistIds={}, scheduleItems={}, uniqueWishlistItems={}, totalVisits={}",
             conversationId, wishlistIds, scheduleItems.size(), uniqueWishlistItems.size(), orderedWishlistItems.size());
+
+        return conversation.getStatus().name();  // "COMPLETED" 반환
     }
 
     /**
@@ -491,7 +493,7 @@ public class AIService {
 
         // destination 없으면 자동 추천 불가
         if (destination == null || destination.trim().isEmpty()) {
-            log.warn("destination 없음 - 자동 추천 불가: tripId={}", trip.getId());
+            log.warn("⚠️ destination 없음 - 자동 추천 불가: tripId={}", trip.getId());
             return new ArrayList<>();
         }
 
@@ -509,7 +511,7 @@ public class AIService {
             );
 
             if (searchResponse.getDocuments() == null || searchResponse.getDocuments().isEmpty()) {
-                log.warn("Kakao 검색 결과 없음: destination={}, keyword={}", destination, searchKeyword);
+                log.warn("⚠️ Kakao 검색 결과 없음: destination={}, keyword={}", destination, searchKeyword);
                 return recommendedItems;
             }
 
@@ -558,14 +560,14 @@ public class AIService {
                     log.info("자동 추천 장소 추가: {} (wishlistId={})", place.getPlaceName(), saved.getId());
 
                 } catch (Exception e) {
-                    log.error("장소 추가 실패: {}", doc.getPlaceName(), e);
+                    log.error("❌ 장소 추가 실패: {}", doc.getPlaceName(), e);
                 }
             }
 
             log.info("총 {}개 장소 자동 추천 완료: destination={}", recommendedItems.size(), destination);
 
         } catch (Exception e) {
-            log.error("Kakao API 호출 실패: destination={}", destination, e);
+            log.error("❌ Kakao API 호출 실패: destination={}", destination, e);
         }
 
         return recommendedItems;
@@ -608,7 +610,7 @@ public class AIService {
         String aiResponse = openAIClient.chatCompletion(systemPrompt, userPrompt);
 
         if (aiResponse == null || aiResponse.trim().isEmpty()) {
-            log.error("OpenAI API 응답 없음");
+            log.error("❌ OpenAI API 응답 없음");
             return new ArrayList<>();
         }
 
@@ -621,7 +623,7 @@ public class AIService {
             String jsonArray = extractJsonArray(aiResponse);
             recommendations = objectMapper.readValue(jsonArray, List.class);
         } catch (JsonProcessingException e) {
-            log.error("AI 응답 JSON 파싱 실패: {}", aiResponse, e);
+            log.error("❌ AI 응답 JSON 파싱 실패: {}", aiResponse, e);
             return new ArrayList<>();
         }
 
@@ -661,7 +663,7 @@ public class AIService {
                 results.add(dto);
                 log.info("장소 추천 성공: {}", doc.getPlaceName());
             } else {
-                log.warn("Kakao 검색 결과 없음: keyword={}", searchKeyword);
+                log.warn("⚠️ Kakao 검색 결과 없음: keyword={}", searchKeyword);
             }
         }
 
@@ -760,7 +762,7 @@ public class AIService {
         String aiResponse = openAIClient.chatCompletion(systemPrompt, userPrompt);
 
         if (aiResponse == null || aiResponse.trim().isEmpty()) {
-            log.error("OpenAI API 응답 없음");
+            log.error("❌ OpenAI API 응답 없음");
             throw new RuntimeException("AI 일정 추천에 실패했습니다");
         }
 
@@ -775,7 +777,7 @@ public class AIService {
                 rawJson.put("scheduleItems", scheduleItems);
             }
         } catch (JsonProcessingException e) {
-            log.error("AI 응답 JSON 파싱 실패: {}", aiResponse, e);
+            log.error("❌ AI 응답 JSON 파싱 실패: {}", aiResponse, e);
             // JSON 파싱 실패해도 rawText는 반환
         }
 
