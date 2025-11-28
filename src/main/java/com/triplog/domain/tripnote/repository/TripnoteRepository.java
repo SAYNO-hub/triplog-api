@@ -9,7 +9,11 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
+import com.triplog.domain.trip.Trip;
+
 public interface TripnoteRepository extends JpaRepository<Tripnote, Long> {
+
+    void deleteByTrip(Trip trip);
 
     Page<Tripnote> findByUserId(Long userId, Pageable pageable);
 

@@ -39,4 +39,6 @@ public interface WishlistItemRepository extends JpaRepository<WishlistItem, Long
     boolean existsByTripAndPlace(Trip trip, Place place);
 
     Long countByTrip(Trip trip);
+
+    void deleteByTrip(Trip trip);
 }

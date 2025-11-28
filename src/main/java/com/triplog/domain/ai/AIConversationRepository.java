@@ -15,4 +15,8 @@ public interface AIConversationRepository extends JpaRepository<AIConversation, 
     Optional<AIConversation> findByTripAndStatus(Trip trip, AIConversation.Status status);
 
     Optional<AIConversation> findFirstByTripOrderByCreatedAtDesc(Trip trip);
+
+    List<AIConversation> findByTrip(Trip trip);
+
+    void deleteByTrip(Trip trip);
 }
