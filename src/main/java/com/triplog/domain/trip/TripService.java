@@ -1,7 +1,13 @@
 package com.triplog.domain.trip;
 
+import com.triplog.domain.ai.AIConversation;
+import com.triplog.domain.ai.AIConversationRepository;
+import com.triplog.domain.ai.AIMessageRepository;
+import com.triplog.domain.schedule.ScheduleItemRepository;
+import com.triplog.domain.tripnote.repository.TripnoteRepository;
 import com.triplog.domain.user.model.User;
 import com.triplog.domain.user.repository.UserRepository;
+import com.triplog.domain.wishlist.WishlistItemRepository;
 import com.triplog.dto.TripCreateRequest;
 import com.triplog.dto.TripUpdateRequest;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +25,11 @@ public class TripService {
 
     private final TripRepository tripRepository;
     private final UserRepository userRepository;
+    private final AIMessageRepository aiMessageRepository;
+    private final AIConversationRepository aiConversationRepository;
+    private final ScheduleItemRepository scheduleItemRepository;
+    private final WishlistItemRepository wishlistItemRepository;
+    private final TripnoteRepository tripnoteRepository;
 
     /**
      * 여행 생성
@@ -81,6 +92,8 @@ public class TripService {
 
     /**
      * 여행 삭제
+     * 관련 데이터를 먼저 삭제한 후 여행을 삭제합니다.
+     * 삭제 순서: ai_messages → ai_conversations → schedule_items → wishlist_items → tripnotes → trips
      */
     @Transactional
     public void deleteTrip(Long tripId, Long userId) {
@@ -91,7 +104,34 @@ public class TripService {
             throw new IllegalStateException("여행을 삭제할 권한이 없습니다");
         }
 
+        log.info("여행 삭제 시작: tripId={}", tripId);
+
+        // 1. AI 메시지 삭제 (ai_conversations를 참조)
+        List<AIConversation> conversations = aiConversationRepository.findByTrip(trip);
+        if (!conversations.isEmpty()) {
+            aiMessageRepository.deleteByConversationIn(conversations);
+            log.info("AI 메시지 삭제 완료: {}개 대화의 메시지", conversations.size());
+        }
+
+        // 2. AI 대화 삭제
+        aiConversationRepository.deleteByTrip(trip);
+        log.info("AI 대화 삭제 완료");
+
+        // 3. 일정 삭제
+        scheduleItemRepository.deleteByTrip(trip);
+        log.info("일정 삭제 완료");
+
+        // 4. 위시리스트 삭제
+        wishlistItemRepository.deleteByTrip(trip);
+        log.info("위시리스트 삭제 완료");
+
+        // 5. 여행노트 삭제
+        tripnoteRepository.deleteByTrip(trip);
+        log.info("여행노트 삭제 완료");
+
+        // 6. 여행 삭제
         tripRepository.delete(trip);
+        log.info("여행 삭제 완료: tripId={}", tripId);
     }
 
     // Helper methods

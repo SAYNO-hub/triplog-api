@@ -17,4 +17,6 @@ public interface AIMessageRepository extends JpaRepository<AIMessage, Long> {
     );
 
     long countByConversation(AIConversation conversation);
+
+    void deleteByConversationIn(List<AIConversation> conversations);
 }

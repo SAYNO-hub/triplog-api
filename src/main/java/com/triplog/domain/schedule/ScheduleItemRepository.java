@@ -23,4 +23,6 @@ public interface ScheduleItemRepository extends JpaRepository<ScheduleItem, Long
 
     @Query("SELECT MAX(s.visitOrder) FROM ScheduleItem s WHERE s.trip = :trip")
     Optional<Integer> findMaxVisitOrderByTrip(@Param("trip") Trip trip);
+
+    void deleteByTrip(Trip trip);
 }

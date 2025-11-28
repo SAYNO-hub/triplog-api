@@ -425,6 +425,10 @@ public class AIService {
         Set<WishlistItem> uniqueWishlistItems = new HashSet<>(orderedWishlistItems);
         uniqueWishlistItems.forEach(WishlistItem::markAsScheduled);
 
+        // 대화 완료 처리 (ACTIVE → COMPLETED)
+        conversation.complete();
+        log.info("AI 대화 완료 처리: conversationId={}, status={}", conversationId, conversation.getStatus());
+
         log.info("AI 일정 적용 완료: conversationId={}, wishlistIds={}, scheduleItems={}, uniqueWishlistItems={}, totalVisits={}",
             conversationId, wishlistIds, scheduleItems.size(), uniqueWishlistItems.size(), orderedWishlistItems.size());
     }

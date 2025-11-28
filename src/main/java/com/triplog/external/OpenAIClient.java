@@ -39,7 +39,7 @@ public class OpenAIClient {
             "model", "gpt-4o-mini",  // ✅ GPT-4o-mini (최신 버전)
             "messages", messages,
             "stream", true,
-            "temperature", 0.7,
+            "temperature", 0.4,  // 일관성 향상을 위해 낮춤 (0.7 → 0.4)
             "response_format", Map.of("type", "json_object")  // ✅ JSON 모드 활성화 (스트리밍 호환)
         );
 
